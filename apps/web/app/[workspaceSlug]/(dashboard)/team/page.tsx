@@ -8,6 +8,7 @@ import { memberListOptions } from "@multica/core/workspace/queries";
 import { AppLink } from "@multica/views/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ROLE_NAME, renameInSpec, usePortfolio, type DiaSpec, type RoleCode, type Row } from "../projects/_portfolio/portfolio";
+import { similarName } from "../projects/_portfolio/person-name";
 
 // Team (admins only): everyone who holds a role in a diamond or stands beside one as a stakeholder,
 // the projects and roles they hold, and the login they are linked to. Renaming writes the new name
@@ -18,15 +19,6 @@ const ROLES: RoleCode[] = ["bo", "po", "plo", "to"];
 /** A role in a diamond, or "stakeholder" beside it (with the title the owner gave). */
 interface Seat { row: Row; role: RoleCode | "stakeholder"; confirmed: boolean; title?: string }
 interface Person { name: string; seats: Seat[]; email: string | null; demoOnly: boolean }
-
-function similar(name: string, others: string[]) {
-  const x = name.toLowerCase();
-  const first = x.split(/\s+/)[0];
-  return others.find((k) => {
-    const y = k.toLowerCase();
-    return y !== x && (y === x || y.split(/\s+/)[0] === first || y.startsWith(`${x} `) || x.startsWith(`${y} `));
-  }) ?? null;
-}
 
 function Rename({ person, people, onDone }: { person: Person; people: string[]; onDone: () => void }) {
   const qc = useQueryClient();
@@ -167,7 +159,7 @@ export default function TeamPage() {
             </thead>
             <tbody>
               {people.map((person) => {
-                const like = similar(person.name, names);
+                const like = similarName(person.name, names);
                 return (
                   <tr key={person.name} className="border-b align-top last:border-0">
                     <td className="px-3 py-3">

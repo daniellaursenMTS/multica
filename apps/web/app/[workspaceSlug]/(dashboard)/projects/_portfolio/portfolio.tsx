@@ -19,6 +19,7 @@ import {
   DOCUMENT_ACCEPT,
   uploadProjectFiles,
 } from "./portfolio-attachments";
+import { similarName } from "./person-name";
 
 // Projects (Matas): every Multica project plus the ClickUp intake in one list, grouped by status
 // like ClickUp. A project page has Oversigt, Kanban (Multica's own view) and Diamant.
@@ -874,15 +875,9 @@ export function CreateDiamond({ row, people, rows, mode = "create", access = "ad
   // Roster names win: a Multica member whose name looks like someone already in a diamond
   // ("Daniel Laursen" vs "Daniel") is not suggested, so one person keeps one name everywhere.
   const similar = (v: string) => {
-    const x = v.trim().toLowerCase();
-    if (!x || people.includes(v.trim())) return null;
-    const sameButCase = people.find((k) => k.toLowerCase() === x);
-    if (sameButCase) return sameButCase;
-    const first = x.split(/\s+/)[0];
-    return people.find((k) => {
-      const y = k.toLowerCase();
-      return y.split(/\s+/)[0] === first || y.startsWith(`${x} `) || x.startsWith(`${y} `);
-    }) ?? null;
+    const x = v.trim();
+    if (!x || people.includes(x)) return null;
+    return similarName(x, people);
   };
   const names = Array.from(new Set([...people, ...(members ?? []).map((m) => m.name).filter((n) => !similar(n))]))
     .sort((a, b) => a.localeCompare(b, "da"));

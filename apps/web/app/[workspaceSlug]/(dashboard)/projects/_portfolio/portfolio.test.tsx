@@ -8,6 +8,7 @@ const mockApi = vi.hoisted(() => ({
   createIssue: vi.fn(),
   setIssueMetadataKey: vi.fn().mockResolvedValue(undefined),
   updateIssue: vi.fn(),
+  listIssues: vi.fn(),
 }));
 
 vi.mock("@multica/core/api", () => ({ api: mockApi }));
@@ -29,7 +30,7 @@ vi.mock("@multica/core/workspace/queries", () => ({
   agentListOptions: () => ({ queryKey: ["agents"], queryFn: async () => [] }),
 }));
 
-import { AddUpdate, CreateDiamond, NewTask, ago, byNumber, matchesSearch, numbered, projectActivity, projectSort, renameInSpec, type DiaSpec, type Row } from "./portfolio";
+import { AddUpdate, CreateDiamond, NewTask, Overview, ago, byNumber, matchesSearch, numbered, projectActivity, projectSort, renameInSpec, type DiaSpec, type Row } from "./portfolio";
 
 const createdIssue = {
   id: "issue-1",
@@ -187,6 +188,22 @@ describe("projectSort", () => {
     expect(projectSort("activity", false)).toBe("activity");
     expect(projectSort("nonsense", true)).toBe("activity");
     expect(projectSort("nonsense", false)).toBe("status");
+  });
+});
+
+describe("Overview", () => {
+  it("ghosts a closed project in its place in the activity order", () => {
+    mockApi.listIssues.mockResolvedValue({ issues: [] });
+    const row = (name: string, status: string, activity: string) =>
+      ({ id: name, name, status, activity, number: null, fields: {}, assignees: [], subtasks: 0, source: "multica" }) as unknown as Row;
+    renderWithQuery(<Overview rows={[row("Åben", "in progress", "2026-11-01"), row("Lukket", "closed", "2026-11-30")]} open={() => {}} sort="activity" />);
+    const [first, second] = screen.getAllByRole("row").slice(1) as [HTMLElement, HTMLElement];
+    expect(first).toHaveTextContent("Lukket");
+    expect(first).toHaveAttribute("data-closed", "true");
+    expect(first.className).toContain("opacity-50");
+    expect(second).toHaveTextContent("Åben");
+    expect(second).not.toHaveAttribute("data-closed");
+    expect(second.className).not.toContain("opacity-50");
   });
 });
 

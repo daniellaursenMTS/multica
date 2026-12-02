@@ -477,7 +477,9 @@ export function Overview({ rows, open, sort = "status" }: { rows: Row[]; open: (
               const cx = capex.data?.items.find((c) => c.id === r.fields.capex_id);
               const u = r.multica_project ? usage.get(r.multica_project) : undefined;
               return (
-                <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer divide-x border-b text-center align-middle last:border-0 hover:bg-accent/50">
+                // A closed project is ghosted, as in the diagram above, and comes back on hover.
+                <tr key={r.id} onClick={() => open(r.id)} data-closed={r.status === "closed" || undefined}
+                  className={`cursor-pointer divide-x border-b text-center align-middle last:border-0 hover:bg-accent/50 ${r.status === "closed" ? "opacity-50 hover:opacity-100" : ""}`}>
                   <td className="px-3 py-2.5 text-left whitespace-nowrap tabular-nums text-muted-foreground">{r.number ?? "—"}</td>
                   <td className="px-3 py-2.5 text-left">
                     <div className="flex min-w-0 items-center gap-1.5">

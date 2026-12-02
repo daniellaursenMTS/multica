@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { ProjectsPage } from "@multica/views/projects/components";
-import { Diagram, matchesSearch, Overview, ProjectForm, usePortfolio, type ProjectSort } from "./_portfolio/portfolio";
+import { Diagram, matchesSearch, Overview, ProjectForm, projectSort, usePortfolio } from "./_portfolio/portfolio";
 import { PortfolioContext } from "./_portfolio/project-context";
 
 // One list of projects: Multica projects grouped by status, with Portfolio fields and ◇ for a
@@ -19,9 +19,10 @@ function ProjectList() {
   const [showContext, setShowContext] = useState(false);
   const [search, setSearch] = useState("");
   const mine = params.get("filter") === "mine";
-  const sort: ProjectSort = params.get("sort") === "activity" ? "activity" : params.get("sort") === "number" ? "number" : "status";
+  const sort = projectSort(params.get("sort"), mine);
   const open = (id: string) => router.push(p.projectDetail(id));
-  // Filter and sort are both in the URL, so a link or reload keeps the view.
+  // Filter and sort are both in the URL, so a link or reload keeps the view. The sort that is the
+  // filter's default stays out of it, so «Mine projekter» keeps opening by activity.
   const setParam = (key: string, v: string | null) => {
     const next = new URLSearchParams(params.toString());
     if (v) next.set(key, v);
@@ -60,7 +61,7 @@ function ProjectList() {
             </nav>
             <nav className="flex gap-1 rounded-md border p-0.5 text-sm" aria-label="Sortering">
               {([["status", "Standard"], ["activity", "Seneste aktivitet"], ["number", "Projektnummer"]] as const).map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={sort === k} onClick={() => setParam("sort", k === "status" ? null : k)}
+                <button key={k} type="button" aria-pressed={sort === k} onClick={() => setParam("sort", k === projectSort(null, mine) ? null : k)}
                   className={`rounded px-3 py-1 ${sort === k ? "bg-accent font-medium" : "text-muted-foreground hover:bg-accent/60"}`}>
                   {label}
                 </button>

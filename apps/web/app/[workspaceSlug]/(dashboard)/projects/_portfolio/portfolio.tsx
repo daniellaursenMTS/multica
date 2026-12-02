@@ -136,6 +136,9 @@ export function projectActivity(issues: Issue[]): Map<string, string> {
   return out;
 }
 export type ProjectSort = "status" | "activity" | "number";
+/** The list's sort: one in the URL wins; without it «Mine projekter» opens newest activity first. */
+export const projectSort = (sort: string | null, mine: boolean): ProjectSort =>
+  sort === "status" || sort === "activity" || sort === "number" ? sort : mine ? "activity" : "status";
 const byActivity = (a: Row, b: Row) => (b.activity ?? "").localeCompare(a.activity ?? "");
 /** By project number, 1004-2 before 1004-12; projects without one last, by name. */
 export const byNumber = (a: Row, b: Row) =>

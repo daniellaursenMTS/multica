@@ -29,7 +29,7 @@ vi.mock("@multica/core/workspace/queries", () => ({
   agentListOptions: () => ({ queryKey: ["agents"], queryFn: async () => [] }),
 }));
 
-import { AddUpdate, CreateDiamond, NewTask, ago, byNumber, matchesSearch, numbered, projectActivity, renameInSpec, type DiaSpec, type Row } from "./portfolio";
+import { AddUpdate, CreateDiamond, NewTask, ago, byNumber, matchesSearch, numbered, projectActivity, projectSort, renameInSpec, type DiaSpec, type Row } from "./portfolio";
 
 const createdIssue = {
   id: "issue-1",
@@ -172,6 +172,21 @@ describe("projectActivity", () => {
       p1: "2026-11-11T09:00:00Z",
       p3: "2026-01-01T00:00:00Z",
     });
+  });
+});
+
+describe("projectSort", () => {
+  it("opens «Mine projekter» by activity and «Alle» by status", () => {
+    expect(projectSort(null, true)).toBe("activity");
+    expect(projectSort(null, false)).toBe("status");
+  });
+
+  it("lets a sort in the URL win, and ignores an unknown one", () => {
+    expect(projectSort("status", true)).toBe("status");
+    expect(projectSort("number", true)).toBe("number");
+    expect(projectSort("activity", false)).toBe("activity");
+    expect(projectSort("nonsense", true)).toBe("activity");
+    expect(projectSort("nonsense", false)).toBe("status");
   });
 });
 

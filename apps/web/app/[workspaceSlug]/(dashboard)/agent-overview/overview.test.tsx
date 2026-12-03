@@ -35,12 +35,14 @@ const DATA: OverviewData = {
     { from: "Builder", to: "Mikala", instruction: false, label: null, actual: 2, sources: [] },
   ],
 };
-const SVG = '<svg viewBox="0 0 2376 1536" width="2376" height="1536"><g data-agent="Orchestrator"></g></svg>';
+const SVG = '<svg viewBox="0 0 1280 3124" width="1280" height="3124"><g data-agent="Orchestrator" data-state="updated"></g></svg>';
+const NETWORK = '<svg viewBox="0 0 2376 1536" width="2376" height="1536"><path data-edge="used"/></svg>';
 
 describe("Agents → Overview", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url === "/agent-views/overview.svg") return new Response(SVG);
+      if (url === "/agent-views/network.svg") return new Response(NETWORK);
       if (url === "/agent-views/overview.json") return new Response(JSON.stringify(DATA));
       return new Response("Not found", { status: 404 });
     }));
@@ -64,20 +66,43 @@ describe("Agents → Overview", () => {
     const inner = drawing.firstElementChild as HTMLElement;
     expect(drawing.className).toContain("overflow-auto");
     fireEvent.click(screen.getByRole("button", { name: "100 %" }));
-    expect(inner.style.width).toBe("2376px");
+    expect(inner.style.width).toBe("1280px");
     fireEvent.click(screen.getByRole("button", { name: "Zoom ind" }));
-    expect(inner.style.width).toBe("3564px");
+    expect(inner.style.width).toBe("1920px");
     fireEvent.click(screen.getByRole("button", { name: "Zoom ud" }));
     fireEvent.click(screen.getByRole("button", { name: "Zoom ud" }));
-    expect(inner.style.width).toBe("1782px");
+    expect(inner.style.width).toBe("960px");
     expect(screen.getByText("75 %")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tilpas til bredden" }));
     expect(inner.style.width).toBe("100%");
     expect(screen.getByText("Tilpasset")).toBeTruthy();
   });
 
-  it("explains the line types on the page", async () => {
+  it("opens on the tree and switches to the network and back, each fitted to the width", async () => {
     render(<AgentOverview />);
+    const tree = screen.getByRole("button", { name: "Træ" });
+    const network = screen.getByRole("button", { name: "Netværk" });
+    expect(tree.getAttribute("aria-pressed")).toBe("true");
+    let drawing = await screen.findByTestId("agent-overview-drawing");
+    expect(drawing.querySelector('[data-state="updated"]')).not.toBeNull();
+    expect(screen.getByRole("list", { name: "Forklaring af kortene" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "100 %" }));
+    fireEvent.click(network);
+    expect(network.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(screen.getByTestId("agent-overview-drawing").querySelector('[data-edge="used"]')).not.toBeNull());
+    drawing = screen.getByTestId("agent-overview-drawing");
+    expect((drawing.firstElementChild as HTMLElement).dataset.zoom).toBe("fit");
+    expect(screen.getByRole("list", { name: "Forklaring af linjetyperne" })).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).toContain("/agent-views/network.svg");
+
+    fireEvent.click(tree);
+    await waitFor(() => expect(screen.getByTestId("agent-overview-drawing").querySelector('[data-state="updated"]')).not.toBeNull());
+  });
+
+  it("explains the network's line types when it shows the network", async () => {
+    render(<AgentOverview />);
+    fireEvent.click(screen.getByRole("button", { name: "Netværk" }));
     const legend = screen.getByRole("list", { name: "Forklaring af linjetyperne" });
     expect(within(legend).getByText(/Står i instruktionen, men er ikke brugt i 30 dage/)).toBeTruthy();
     expect(within(legend).getByText(/brugt, men står ikke i instruktionen/i)).toBeTruthy();

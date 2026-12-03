@@ -1042,6 +1042,7 @@ func runIssueGet(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
+	hydrateIssueMarkdownDocuments(ctx, client, issue)
 	return cli.PrintJSON(os.Stdout, issue)
 }
 

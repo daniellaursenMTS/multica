@@ -148,6 +148,10 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, key+" is written by the server when the holder of the decision right answers on the project page; it cannot be set here")
 		return
 	}
+	if matasSynergyReserved(key) {
+		writeError(w, http.StatusBadRequest, key+" is written by the server when it has run the synergy check for a new diamond; it cannot be set")
+		return
+	}
 
 	var req SetIssueMetadataKeyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -216,6 +220,8 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 			updated = numbered
 		}
 	}
+	// A new diamond, applied by diamond-sync for the first time, gets a synergy check (MATA-347).
+	updated = h.matasSynergyOnNewDiamond(r, updated, key, existing)
 
 	workspaceID := uuidToString(updated.WorkspaceID)
 	actorType, actorID := h.resolveActor(r, userID, workspaceID)
@@ -241,6 +247,10 @@ func (h *Handler) DeleteIssueMetadataKey(w http.ResponseWriter, r *http.Request)
 	}
 	if matasMemConfirmReserved(key) {
 		writeError(w, http.StatusBadRequest, key+" records who confirmed a decision and cannot be removed")
+		return
+	}
+	if matasSynergyReserved(key) {
+		writeError(w, http.StatusBadRequest, key+" records that the synergy check ran and cannot be removed")
 		return
 	}
 

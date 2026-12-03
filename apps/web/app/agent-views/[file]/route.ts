@@ -4,7 +4,8 @@ import type { NextRequest } from "next/server";
 import { authHeaders, authSeen } from "../../diamond-views/forward-auth";
 
 /**
- * Serves the agent overview the «Agents → Overview» page shows.
+ * Serves the agent overview the «Agents → Overview» page shows: overview.svg (the tree),
+ * network.svg (the same as a network) and overview.json.
  *
  * Generated outside Multica (matas-ai-automation/diamond/render_agents.py) into the subfolder
  * agents/ of the read-only DIAMOND_VIEWS_DIR, which /diamond-views cannot reach. Unlike the
@@ -14,7 +15,7 @@ import { authHeaders, authSeen } from "../../diamond-views/forward-auth";
  */
 export const dynamic = "force-dynamic";
 
-const FILE = /^overview\.(svg|json)$/;
+const FILE = /^(overview\.(svg|json)|network\.svg)$/;
 
 type Access = "ok" | "signed-out" | "refused";
 

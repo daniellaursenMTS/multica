@@ -20,6 +20,8 @@ export interface OverviewAgent {
   max_concurrent_tasks: number | null;
   has_instructions: boolean;
   runs_30d: number;
+  last_run_at?: string | null;
+  archived?: boolean;
   autopilots: { title: string; when: string; status: string }[];
 }
 export interface OverviewEdge {
@@ -46,7 +48,46 @@ const LINES: { kind: string; stroke: string; dash?: string; text: (days: number)
   { kind: "autopilot", stroke: "#516B7F", text: () => "En autopilot starter agenten (hvornår står i autopiloten)." },
 ];
 
-/** The line types, explained on the page too: the drawing scrolls and its own legend sits at the bottom. */
+/** Which drawing the page shows: the tree (like «Mine projekter») or the network of hand-offs. */
+export type View = "tree" | "network";
+const FILES: Record<View, string> = { tree: "/agent-views/overview.svg", network: "/agent-views/network.svg" };
+
+// The tree's card borders, as build.py's STATE draws them (person_view's legend).
+const CARDS: { state: string; fill: string; stroke: string; dash?: string; opacity?: number; text: (days: number) => string }[] = [
+  { state: "updated", fill: "#FFFFFF", stroke: "#002643", text: () => "Kørt inden for 7 dage." },
+  { state: "waiting", fill: "rgba(0,38,67,0.03)", stroke: "rgba(0,38,67,0.35)", text: () => "Ingen kørsel i 7 dage." },
+  { state: "overdue", fill: "#FFFFFF", stroke: "#CF022D", text: () => "Giver arbejde videre, som ikke står i instruktionen." },
+  { state: "vacant", fill: "rgba(0,38,67,0.02)", stroke: "rgba(0,38,67,0.35)", dash: "4,3", text: () => "Ingen instruktion." },
+  { state: "ghost", fill: "rgba(0,38,67,0.03)", stroke: "rgba(0,38,67,0.35)", opacity: 0.4, text: () => "Arkiveret." },
+];
+
+/** The tree's card borders and the colours of «giver til», explained on the page too: the drawing
+ *  scales and its own legend sits at the bottom. */
+export function TreeLegend({ days }: { days: number }) {
+  return (
+    <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+      <ul className="flex flex-col gap-1.5" aria-label="Forklaring af kortene">
+        {CARDS.map((c) => (
+          <li key={c.state} className="flex items-center gap-2">
+            <span className="shrink-0 rounded bg-[#F7F6F5] px-1.5 py-1 leading-none">
+              <svg width="24" height="12" aria-hidden="true" className="block" opacity={c.opacity}>
+                <rect x="0.6" y="0.6" width="22.8" height="10.8" rx="2" fill={c.fill} stroke={c.stroke} strokeDasharray={c.dash} />
+              </svg>
+            </span>
+            <span>{c.text(days)}</span>
+          </li>
+        ))}
+      </ul>
+      <p>
+        Under hvert kort står, hvem agenten giver arbejde til, og hvor mange gange de sidste {days} dage, og hvad der starter den.
+        I «giver til» er <span className="text-[#CF022D]">rød</span> brugt, men står ikke i instruktionen,
+        og <span className="opacity-70">grå</span> står i instruktionen, men er ikke brugt i {days} dage.
+      </p>
+    </div>
+  );
+}
+
+/** The network's line types, explained on the page too: the drawing scales and its own legend sits at the bottom. */
 export function Legend({ days }: { days: number }) {
   return (
     <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground" aria-label="Forklaring af linjetyperne">
@@ -69,8 +110,8 @@ const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
 
 /** The drawing on the light paper it was drawn for, in both themes. It opens fitted to the width
  *  of the screen, so all of it shows on a phone too; zooming in makes it scroll both ways. */
-export function Drawing() {
-  const { text, error } = useText("/agent-views/overview.svg");
+export function Drawing({ view = "tree" }: { view?: View }) {
+  const { text, error } = useText(FILES[view]);
   const box = useRef<HTMLDivElement>(null);
   // null: fitted to the width; a number: that share of the drawing's own size
   const [zoom, setZoom] = useState<number | null>(null);
@@ -99,6 +140,7 @@ export function Drawing() {
           className="[&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-none"
           style={{ width: zoom === null || !width ? "100%" : `${Math.round(width * zoom)}px` }}
           data-zoom={zoom ?? "fit"}
+          data-view={view}
           dangerouslySetInnerHTML={{ __html: text }}
         />
       </div>
@@ -127,7 +169,9 @@ export function AgentTable({ data }: { data: OverviewData }) {
             <tr key={a.id} className="border-b align-top last:border-0">
               <td className="px-3 py-2">
                 <AppLink href={p.agentDetail(a.id)} className="font-medium hover:underline">{a.name}</AppLink>
-                <div className="text-xs text-muted-foreground">{a.has_instructions ? groupLabel.get(a.group)?.toLowerCase() : "ingen instruktion"}</div>
+                <div className="text-xs text-muted-foreground">
+                  {a.archived ? "arkiveret" : a.has_instructions ? groupLabel.get(a.group)?.toLowerCase() : "ingen instruktion"}
+                </div>
               </td>
               <td className="px-3 py-2 text-muted-foreground">{a.purpose ?? "—"}</td>
               <td className="px-3 py-2 font-mono text-xs">{a.model ?? "—"}</td>
@@ -194,20 +238,29 @@ export function AgentOverview() {
   const days = data?.days ?? 30;
   const asOf = data?.as_of ? new Date(data.as_of).toLocaleString("da-DK", { dateStyle: "medium", timeStyle: "short" }) : null;
   const other = data?.workspace_id && workspace?.id && data.workspace_id !== workspace.id;
+  // The tree is the default; the network stays a choice until Daniel has picked one (MATA-371).
+  const [view, setView] = useState<View>("tree");
+  const tab = (v: View) =>
+    `rounded-md px-3 py-1 text-sm ${view === v ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
   return (
     <div className="h-full min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-col gap-6 p-4 sm:p-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-lg font-semibold">Agents · Overview</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Alle agenter grupperet efter rolle, og hvem der henviser til hvem: overdragelser, der står i agenternes instruktioner,
+            Alle agenter grupperet efter rolle, og hvem der giver arbejde til hvem: overdragelser, der står i agenternes instruktioner,
             dem der faktisk er sket de sidste {days} dage, og hvilken autopilot der starter hvilken agent.
             {asOf && ` Tegnet ${asOf}.`}
           </p>
           {other && <p className="text-sm text-[#9a6700]">Overblikket er tegnet for et andet workspace end dette.</p>}
         </header>
-        <Legend days={days} />
-        <Drawing />
+        <div className="flex self-start rounded-lg bg-muted p-1" role="group" aria-label="Tegning">
+          <button type="button" className={tab("tree")} aria-pressed={view === "tree"} onClick={() => setView("tree")}>Træ</button>
+          <button type="button" className={tab("network")} aria-pressed={view === "network"} onClick={() => setView("network")}>Netværk</button>
+        </div>
+        {view === "tree" ? <TreeLegend days={days} /> : <Legend days={days} />}
+        {/* keyed by view, so a switch opens the other drawing fitted to the width again */}
+        <Drawing key={view} view={view} />
         {error && !data && <p className="text-sm text-muted-foreground">{error}</p>}
         {data && <Mismatches data={data} />}
         {data && <AgentTable data={data} />}

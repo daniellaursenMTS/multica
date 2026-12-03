@@ -82,6 +82,7 @@ export function TreeLegend({ days }: { days: number }) {
         Under hvert kort står, hvem agenten giver arbejde til, og hvor mange gange de sidste {days} dage, og hvad der starter den.
         I «giver til» er <span className="text-[#CF022D]">rød</span> brugt, men står ikke i instruktionen,
         og <span className="opacity-70">grå</span> står i instruktionen, men er ikke brugt i {days} dage.
+        En agent, hvis instruktion giver arbejde til to eller flere i gruppen, står over dem, med sin tekst ved siden af kortet.
       </p>
     </div>
   );

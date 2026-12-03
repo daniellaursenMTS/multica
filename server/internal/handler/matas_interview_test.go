@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -179,6 +181,36 @@ func TestIncomingMCPInterviewAndContextDraft(t *testing.T) {
 	}
 	if msg := f.callErr(outsider, "multica_draft_project_context", map[string]any{"project_id": num}); !strings.Contains(msg, "only the diamond's owners") {
 		t.Fatalf("outsider draft %q", msg)
+	}
+
+	// Suggestions (MATA-346): goals, priorities and milestones from the description, the ClickUp
+	// task and the released memory, each with its source, beside the draft and never in it.
+	view := filepath.Join(t.TempDir(), "portfolio.json")
+	if err := os.WriteFile(view, []byte(`{"rows":[{"source":"clickup","id":"abc","url":"https://app.clickup.com/t/abc","description":"Goal: Kortere svartid i kundeservice."}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(matasPortfolioViewEnv, view)
+	dbfx.Exec(t, `UPDATE project SET description = $2 WHERE id = $1`, alfa, "Multica til kundeservice.\n\n## Mål\n- Mindre manuelt arbejde i kundeservice\n\nIntern pilot "+day(20)+".")
+	draft = f.call(po, "multica_draft_project_context", map[string]any{"project_id": num})
+	if d := draft["draft"].(map[string]any); len(d["goals"].([]any)) != 0 || len(d["priorities"].([]any)) != 0 || len(d["milestones"].([]any)) != 1 {
+		t.Fatalf("a suggestion reached the draft: %v", d)
+	}
+	got := []string{}
+	for _, x := range draft["suggestions"].([]any) {
+		s := x.(map[string]any)
+		got = append(got, fmt.Sprintf("%s|%s|%s", s["field"], s["value"], s["source"]))
+	}
+	if strings.Join(got, "\n") != strings.Join([]string{
+		"goals|Mindre manuelt arbejde i kundeservice|Multica: projektbeskrivelsen, afsnittet «Mål»",
+		"goals|Kortere svartid i kundeservice.|ClickUp: opgavens beskrivelse, afsnittet «Goal»",
+		"milestones|Intern pilot " + day(20) + ".|Multica: projektbeskrivelsen",
+	}, "\n") {
+		t.Fatalf("suggestions\n%s", strings.Join(got, "\n"))
+	}
+	// A project without a description, a ClickUp text or anything but a risk in its memory: nothing guessed.
+	beta := f.call(po, "multica_draft_project_context", map[string]any{"project_id": other})
+	if d := beta["draft"].(map[string]any); len(beta["suggestions"].([]any)) != 0 || len(d["goals"].([]any)) != 0 || len(d["priorities"].([]any)) != 0 || len(d["milestones"].([]any)) != 0 {
+		t.Fatalf("beta guessed %v %v", beta["suggestions"], d)
 	}
 	// «Lav udkast» on the Kontekst tab reads the same draft over REST, with the same rule.
 	for user, want := range map[string]int{po: 200, outsider: 403} {

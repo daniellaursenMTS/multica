@@ -26,7 +26,7 @@ vi.mock("@multica/views/navigation", () => ({
   AppLink: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-import { canEditContext, diamondAccess, contextAge, contextProblem, ContextTab, fieldLabel, mergeDraft, parseContext, parseDraft, type ProjectContext } from "./project-context";
+import { canEditContext, diamondAccess, contextAge, contextProblem, ContextTab, fieldLabel, mergeDraft, parseContext, parseDraft, withSuggestion, type ProjectContext } from "./project-context";
 import type { Row } from "./portfolio";
 
 const base: ProjectContext = {
@@ -104,6 +104,17 @@ describe("context draft", () => {
     expect(fieldLabel("sources[2]")).toBe("Kilder");
     expect(parseDraft({ nope: 1 })).toBeNull();
     expect(parseDraft({ draft: { goals: [] } })?.questions).toEqual([]);
+    expect(parseDraft({ draft: { goals: [] } })?.suggestions).toEqual([]);
+  });
+
+  it("adds a suggestion only once and never past three lines", () => {
+    const goal = { field: "goals" as const, value: "Færre fejl", source: "Multica: projektbeskrivelsen" };
+    expect(withSuggestion(base, goal)?.goals).toEqual(["Kortere svartid", "Færre fejl"]);
+    expect(withSuggestion({ ...base, goals: ["færre fejl "] }, goal)).toBeNull();
+    expect(withSuggestion({ ...base, goals: ["a", "b", "c"] }, goal)).toBeNull();
+    const pilot = { field: "milestones" as const, value: "Intern pilot", date: "2027-03-01", source: "9-1/F-001 (MATA-1)" };
+    expect(withSuggestion(base, pilot)?.milestones).toEqual([{ date: "2027-03-01", what: "Intern pilot" }]);
+    expect(withSuggestion(base, { ...pilot, date: undefined })).toBeNull();
   });
 });
 
@@ -156,6 +167,7 @@ describe("ContextTab", () => {
       draft: { goals: [], priorities: [], milestones: [], decision_rights: { product: "Petra (Product Owner)" }, sources: [], not_sources: [], watch_for: ["IT-godkendelsen kan trække ud."], terms: [] },
       sources: [{ field: "decision_rights.product", value: "Petra (Product Owner)", source: "diamanten: Product Owner er Petra" },
         { field: "watch_for[1]", value: "IT-godkendelsen kan trække ud.", source: "1-1/R-001 (MATA-1)" }],
+      suggestions: [{ field: "goals", value: "Kortere svartid", source: "Multica: projektbeskrivelsen, afsnittet «Mål»" }],
       empty: [{ field: "goals", why: "Mål kan ikke udledes" }],
       questions: [{ field: "goals", text: "Hvad er projektets 1–3 mål for perioden, én sætning hver?", hints: ["Projektbeskrivelsen i Multica: Pilot"] }],
       left_out: [],
@@ -167,14 +179,21 @@ describe("ContextTab", () => {
     expect(mockApi.getProjectContextDraft).toHaveBeenCalledWith("p1");
     expect((screen.getByLabelText("Hold øje med 1") as HTMLInputElement).value).toBe("IT-godkendelsen kan trække ud.");
     expect(mockApi.setIssueMetadataKey).not.toHaveBeenCalled();
-    // Goals are required: nothing can be saved before the owner writes one.
+    // Goals are required: nothing can be saved before the owner writes one. A suggestion is shown
+    // with its source but stays out of the form until the owner uses it.
+    expect(screen.getByText(/afsnittet «Mål»/)).toBeTruthy();
+    expect((screen.getByLabelText("Mål 1") as HTMLInputElement).value).toBe("");
     expect((screen.getByRole("button", { name: "Gem kontekst" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Mål 1"), { target: { value: "Kortere svartid" } });
+    fireEvent.click(screen.getByRole("button", { name: "Brug forslag: Kortere svartid" }));
+    expect((screen.getByLabelText("Mål 1") as HTMLInputElement).value).toBe("Kortere svartid");
+    expect((screen.getByRole("button", { name: "Brug forslag: Kortere svartid" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(mockApi.setIssueMetadataKey).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Gem kontekst" }));
     await waitFor(() => expect(mockApi.setIssueMetadataKey).toHaveBeenCalled());
     const saved = JSON.parse(mockApi.setIssueMetadataKey.mock.calls[0]![2]);
     expect(saved.decision_rights).toEqual({ product: "Petra (Product Owner)" });
     expect(saved.watch_for).toEqual(["IT-godkendelsen kan trække ud."]);
+    expect(saved.goals).toEqual(["Kortere svartid"]);
   });
 
   it("does not offer editing to someone outside the diamond", () => {

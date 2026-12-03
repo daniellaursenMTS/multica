@@ -194,6 +194,7 @@ func (h *Handler) IncomingMCP(w http.ResponseWriter, r *http.Request) {
 			mcpRPCResult(w, msg.ID, map[string]any{"isError": true, "content": []any{map[string]string{"type": "text", "text": err.Error()}}})
 			return
 		}
+		h.logMCPTrail(r, p.Name, p.Arguments, result)
 		encoded, err := json.Marshal(result)
 		if err != nil {
 			mcpRPCError(w, msg.ID, -32603, "could not encode receipt")

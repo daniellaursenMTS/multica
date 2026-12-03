@@ -30,6 +30,7 @@ export type RouteIconName =
   | "Zap"
   | "Gem"
   | "Bot"
+  | "Network"
   | "Users"
   | "BarChart3"
   | "Monitor"
@@ -57,6 +58,7 @@ export type NavLabelKey =
   | "capex"
   | "autopilots"
   | "agents"
+  | "agent_overview"
   | "squads"
   | "usage"
   | "runtimes"
@@ -75,6 +77,7 @@ export type WorkspacePageKey =
   | "capex"
   | "autopilots"
   | "agents"
+  | "agentOverview"
   | "squads"
   | "usage"
   | "runtimes"
@@ -105,6 +108,7 @@ export const WORKSPACE_PAGES: Record<WorkspacePageKey, WorkspacePage> = {
   capex: { segment: "capex", icon: "ChartPie", navKey: "capex" },
   autopilots: { segment: "autopilots", icon: "Zap", navKey: "autopilots" },
   agents: { segment: "agents", icon: "Bot", navKey: "agents" },
+  agentOverview: { segment: "agent-overview", icon: "Network", navKey: "agent_overview" },
   squads: { segment: "squads", icon: "Users", navKey: "squads" },
   usage: { segment: "usage", icon: "BarChart3", navKey: "usage" },
   runtimes: { segment: "runtimes", icon: "Monitor", navKey: "runtimes" },

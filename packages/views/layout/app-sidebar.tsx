@@ -123,6 +123,7 @@ type NavKey =
   | "capex"
   | "autopilots"
   | "agents"
+  | "agentOverview"
   | "squads"
   | "usage"
   | "runtimes"
@@ -142,6 +143,7 @@ type NavLabelKey =
   | "capex"
   | "autopilots"
   | "agents"
+  | "agent_overview"
   | "squads"
   | "usage"
   | "runtimes"
@@ -171,8 +173,10 @@ const workNav: { key: NavKey; labelKey: NavLabelKey }[] = [
   { key: "autopilots", labelKey: "autopilots" },
 ];
 
-const aiTeamNav: { key: NavKey; labelKey: NavLabelKey }[] = [
+// `sub`: indented under the item above it (Overview belongs to Agents).
+const aiTeamNav: { key: NavKey; labelKey: NavLabelKey; sub?: boolean }[] = [
   { key: "agents", labelKey: "agents" },
+  { key: "agentOverview", labelKey: "agent_overview", sub: true },
   { key: "squads", labelKey: "squads" },
   { key: "skills", labelKey: "skills" },
   { key: "runtimes", labelKey: "runtimes" },
@@ -938,7 +942,7 @@ export function AppSidebar({ topSlot, searchSlot, headerClassName, headerStyle }
                       <SidebarMenuButton
                         isActive={isActive}
                         render={<AppLink href={href} />}
-                        className={NAV_ITEM_CLASS_NAME}
+                        className={cn(NAV_ITEM_CLASS_NAME, item.sub && "pl-6")}
                       >
                         <Icon />
                         <span>{t(($) => $.nav[item.labelKey])}</span>

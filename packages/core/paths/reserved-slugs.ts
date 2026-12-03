@@ -84,6 +84,9 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "capex",
   // Static route next to the workspace segment that serves the Diamonds page's diagrams.
   "diamond-views",
+  "agent-overview",
+  // Static route that serves the agent overview's drawing, to members only.
+  "agent-views",
   "autopilots",
   "agents",
   "squads",

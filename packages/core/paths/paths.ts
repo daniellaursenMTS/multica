@@ -37,6 +37,8 @@ function workspaceScoped(slug: string) {
     team: () => `${ws}/team`,
     capex: () => `${ws}/capex`,
     agents: () => `${ws}/agents`,
+    // Agents → Overview: who the agents are and who hands work to whom (a generated drawing).
+    agentOverview: () => `${ws}/agent-overview`,
     newAgent: () => `${ws}/agents/new`,
     // The two creation methods behind the chooser. Each is a real route so a
     // half-filled form survives a refresh and can be linked to directly.

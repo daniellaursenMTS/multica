@@ -378,3 +378,36 @@ func TestIncomingMCPMemory(t *testing.T) {
 		}
 	}
 }
+
+func TestMatasMemoryPostTraceability(t *testing.T) {
+	var traced, old matasMemoryPost
+	if err := json.Unmarshal([]byte(`{"id":"1000-9/F-002","type":"fact","text":"x","said_at":"2026-12-01","source":"MATA-310","status":"recorded",
+		"recorded_by":"agent","recorded_by_agent":"Hub-skriver","model":"claude-sonnet-5-5","instructions_version":"abc1234"}`), &traced); err != nil {
+		t.Fatal(err)
+	}
+	if traced.RecordedByAgent != "Hub-skriver" || traced.Model != "claude-sonnet-5-5" || traced.InstructionsVersion != "abc1234" {
+		t.Fatalf("traced %+v", traced)
+	}
+	out, _ := json.Marshal(traced)
+	for _, k := range []string{`"recorded_by_agent":"Hub-skriver"`, `"model":"claude-sonnet-5-5"`, `"instructions_version":"abc1234"`} {
+		if !strings.Contains(string(out), k) {
+			t.Errorf("%s missing from %s", k, out)
+		}
+	}
+	// An old post has none of them, and they stay out of the JSON the tools return.
+	if err := json.Unmarshal([]byte(`{"id":"1000-9/F-001","type":"fact","text":"x","said_at":"2026-11-20","source":"MATA-300","status":"recorded","recorded_by":"agent"}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = json.Marshal(old)
+	for _, k := range []string{"recorded_by_agent", "model", "instructions_version"} {
+		if strings.Contains(string(out), k) {
+			t.Errorf("%s in old post: %s", k, out)
+		}
+	}
+	// The fields travel through the decision log.
+	log := matasBuildDecisionLog([]matasMemoryPost{{ID: "a", Type: "decision", Status: "decision", Model: "m", RecordedByAgent: "Bib"}})
+	d := log["decisions"].([]matasDecisionEntry)
+	if b, _ := json.Marshal(d[0]); !strings.Contains(string(b), `"recorded_by_agent":"Bib"`) || !strings.Contains(string(b), `"model":"m"`) {
+		t.Errorf("decision entry %s", b)
+	}
+}

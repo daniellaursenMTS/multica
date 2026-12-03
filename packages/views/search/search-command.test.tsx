@@ -215,6 +215,7 @@ vi.mock("@multica/core/paths", async (importOriginal) => ({
     capex: () => "/ws-test/capex",
     autopilots: () => "/ws-test/autopilots",
     agents: () => "/ws-test/agents",
+    agentOverview: () => "/ws-test/agent-overview",
     squads: () => "/ws-test/squads",
     usage: () => "/ws-test/usage",
     runtimes: () => "/ws-test/runtimes",

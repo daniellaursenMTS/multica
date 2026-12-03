@@ -141,6 +141,7 @@ vi.mock("@multica/core/paths", async (importOriginal) => ({
     capex: () => "/acme/capex",
     autopilots: () => "/acme/autopilots",
     agents: () => "/acme/agents",
+    agentOverview: () => "/acme/agent-overview",
     squads: () => "/acme/squads",
     usage: () => "/acme/usage",
     runtimes: () => "/acme/runtimes",
@@ -399,6 +400,28 @@ describe("navigation item presentation", () => {
         referenceClassName,
       );
     }
+  });
+});
+
+describe("AI team nav — Agents → Overview", () => {
+  beforeEach(() => {
+    navigation.current = { pathname: "/acme/issues" };
+  });
+
+  it("lists Overview right under Agents, indented", () => {
+    const { container } = render(<AppSidebar />);
+    const hrefs = Array.from(container.querySelectorAll<HTMLElement>("button[data-href]")).map((b) => b.dataset.href);
+    expect(hrefs.indexOf("/acme/agent-overview")).toBe(hrefs.indexOf("/acme/agents") + 1);
+    const overview = container.querySelector<HTMLElement>('button[data-href="/acme/agent-overview"]');
+    expect(overview?.textContent).toBe("Overview");
+    expect(overview?.className).toContain("pl-6");
+  });
+
+  it("is active on its own page without lighting Agents", () => {
+    navigation.current = { pathname: "/acme/agent-overview" };
+    const { container } = render(<AppSidebar />);
+    expect(container.querySelector('button[data-href="/acme/agent-overview"]')?.getAttribute("data-active")).toBe("true");
+    expect(container.querySelector('button[data-href="/acme/agents"]')?.getAttribute("data-active")).toBeNull();
   });
 });
 

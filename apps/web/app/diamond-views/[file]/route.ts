@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { authHeaders, authSeen } from "../forward-auth";
 
 /**
  * Serves the diamond diagrams the Diamonds page shows.
@@ -17,22 +18,9 @@ export const dynamic = "force-dynamic";
 
 const FILE = /^[a-z0-9-]+\.(svg|json)$/;
 
-// What the auth check saw, for the 401 response: header and cookie names only, never values.
-function authSeen(req: NextRequest): string {
-  const names = req.cookies.getAll().map((c) => c.name).sort().join(",") || "-";
-  return `cookie-header=${req.headers.get("cookie") ? 1 : 0}; bearer=${req.headers.get("authorization")?.startsWith("Bearer ") ? 1 : 0}; cookies=${names}`;
-}
-
 async function signedIn(req: NextRequest): Promise<boolean> {
   const api = process.env.REMOTE_API_URL;
-  // The web app signs in with the session cookie or, in token mode, a bearer token; accept either.
-  // Only the auth cookie is forwarded: other cookies on localhost (dev tools, other apps) can hold
-  // characters that fetch refuses in a header, which made every check fail before it was sent.
-  const session = req.cookies.get("multica_auth")?.value;
-  const authorization = req.headers.get("authorization");
-  const headers: Record<string, string> = {};
-  if (session) headers.cookie = `multica_auth=${session}`;
-  if (authorization?.startsWith("Bearer ")) headers.authorization = authorization;
+  const headers = authHeaders(req);
   if (!api || !Object.keys(headers).length) return false;
   try {
     const res = await fetch(`${api}/api/me`, { headers, cache: "no-store" });

@@ -12,6 +12,8 @@ services:
       AUTOPILOT_SCHEDULE_MAX_LATENESS: ${AUTOPILOT_SCHEDULE_MAX_LATENESS:-12h}
       MATAS_MEMORY_DIR: /data/memory
       MATAS_PORTFOLIO_VIEW: /data/diamond-views/portfolio.json
+      # MATA-340: the MCP trail log keeps 90 days (Daniel, 2026-12-03); 0 keeps it for ever.
+      MATAS_TRAIL_LOG_RETENTION_DAYS: ${MATAS_TRAIL_LOG_RETENTION_DAYS:-90}
     volumes:
       - ${MEMORY_VIEWS_HOST_DIR:-${HOME}/dev/hermes/projects/_views/memory}:/data/memory:ro
       - ${DIAMOND_VIEWS_HOST_DIR:-${HOME}/dev/hermes/projects/_views}:/data/diamond-views:ro

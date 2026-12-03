@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 vi.mock("@multica/core/paths", () => ({
   useCurrentWorkspace: () => ({ id: "ws-1", slug: "matas" }),
@@ -35,7 +35,7 @@ const DATA: OverviewData = {
     { from: "Builder", to: "Mikala", instruction: false, label: null, actual: 2, sources: [] },
   ],
 };
-const SVG = '<svg viewBox="0 0 10 10" width="2376" height="1536"><g data-agent="Orchestrator"></g></svg>';
+const SVG = '<svg viewBox="0 0 2376 1536" width="2376" height="1536"><g data-agent="Orchestrator"></g></svg>';
 
 describe("Agents → Overview", () => {
   beforeEach(() => {
@@ -47,12 +47,33 @@ describe("Agents → Overview", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows the drawing from /agent-views, unscaled and scrollable", async () => {
+  it("shows the drawing from /agent-views fitted to the width, so a small screen sees all of it", async () => {
     render(<AgentOverview />);
     const drawing = await screen.findByTestId("agent-overview-drawing");
-    expect(drawing.className).toContain("overflow-x-auto");
     expect(drawing.querySelector('svg [data-agent="Orchestrator"]')).not.toBeNull();
-    expect(drawing.querySelector("svg")?.getAttribute("width")).toBe("2376");
+    const inner = drawing.firstElementChild as HTMLElement;
+    expect(inner.dataset.zoom).toBe("fit");
+    expect(inner.style.width).toBe("100%");
+    expect(inner.className).toContain("[&_svg]:w-full");
+    expect(inner.className).toContain("[&_svg]:h-auto");
+  });
+
+  it("zooms to full size and back, scrolling when it is wider than the screen", async () => {
+    render(<AgentOverview />);
+    const drawing = await screen.findByTestId("agent-overview-drawing");
+    const inner = drawing.firstElementChild as HTMLElement;
+    expect(drawing.className).toContain("overflow-auto");
+    fireEvent.click(screen.getByRole("button", { name: "100 %" }));
+    expect(inner.style.width).toBe("2376px");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom ind" }));
+    expect(inner.style.width).toBe("3564px");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom ud" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom ud" }));
+    expect(inner.style.width).toBe("1782px");
+    expect(screen.getByText("75 %")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tilpas til bredden" }));
+    expect(inner.style.width).toBe("100%");
+    expect(screen.getByText("Tilpasset")).toBeTruthy();
   });
 
   it("explains the line types on the page", async () => {

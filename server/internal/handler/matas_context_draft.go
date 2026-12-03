@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -25,7 +26,9 @@ import (
 // date (a milestone) and the released risks in its typed memory (what to watch for). Every filled
 // value names where it comes from. What cannot be derived stays empty, with a question for the
 // interview: the goals, holes in the decision rights, and names that look like the project but are
-// not its sources. Nothing that is already in the portfolio context is repeated.
+// not its sources. Nothing that is already in the portfolio context is repeated. Goals,
+// priorities and milestones the owners already wrote elsewhere come as suggestions beside the
+// draft, never in it (MATA-346, matas_context_suggest.go).
 //
 // The portfolio has a draft too: the terms and risks that hold for every project, each with the
 // document that defines it, plus terms and risks that two or more projects already wrote. Only
@@ -55,11 +58,12 @@ type matasDraftQuestion struct {
 }
 
 type matasDraft struct {
-	ctx       matasContext
-	sources   []matasDraftSource
-	empty     []matasDraftEmpty
-	questions []matasDraftQuestion
-	leftOut   []matasDraftSource
+	ctx         matasContext
+	sources     []matasDraftSource
+	empty       []matasDraftEmpty
+	questions   []matasDraftQuestion
+	leftOut     []matasDraftSource
+	suggestions []matasSuggestion
 }
 
 func (d *matasDraft) cite(field, value, source string) {
@@ -166,6 +170,21 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 	}
 	hasDiamond := json.Unmarshal([]byte(metaString(m, "dia_spec")), &spec) == nil && !spec.Archived && spec.Roles != nil
 
+	// Suggestions for goals, priorities and milestones, from what the owners wrote elsewhere. The
+	// end date is a milestone of the draft already.
+	skip := map[string]bool{}
+	if project.DueDate.Valid {
+		skip[project.DueDate.Time.Format("2006-01-02")] = true
+	}
+	var readablePosts []matasMemoryPost
+	if readable {
+		readablePosts = posts
+	}
+	d.suggestions = matasSuggest(project.Description.String, matasClickUpDescription(m), readablePosts, skip, time.Now())
+	suggested := func(field string) bool {
+		return slices.ContainsFunc(d.suggestions, func(x matasSuggestion) bool { return x.Field == field })
+	}
+
 	// Goals: never derived. The question carries what the owners wrote about the project elsewhere.
 	hints := []string{}
 	if s := strings.TrimSpace(project.Description.String); s != "" {
@@ -174,7 +193,11 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 	if s := strings.TrimSpace(metaString(m, "pf_success_metrics")); s != "" {
 		hints = append(hints, "Succeskriterier fra intake: "+truncateRunes(s, 300))
 	}
-	d.empty = append(d.empty, matasDraftEmpty{"goals", "Mål kan ikke udledes; ejerne skriver dem. Mål er det eneste felt, der er krævet."})
+	if suggested("goals") {
+		d.empty = append(d.empty, matasDraftEmpty{"goals", "Mål skrives af ejerne; se forslagene (suggestions), som ejeren bekræfter eller afviser. Mål er det eneste felt, der er krævet."})
+	} else {
+		d.empty = append(d.empty, matasDraftEmpty{"goals", "Mål kan ikke udledes; ejerne skriver dem. Mål er det eneste felt, der er krævet."})
+	}
 	d.questions = append(d.questions, matasDraftQuestion{"goals", "Hvad er projektets 1–3 mål for perioden, én sætning hver?", hints})
 
 	// Decision rights: the person in each role of the diamond decides that area. An empty role
@@ -310,8 +333,12 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 		d.empty = append(d.empty, matasDraftEmpty{"watch_for", "Ingen risici i projektets frigivne hukommelse. Valgfrit."})
 	}
 
+	if suggested("priorities") {
+		d.empty = append(d.empty, matasDraftEmpty{"priorities", "Prioriteter skrives af ejerne; se forslagene (suggestions). Valgfrit."})
+	} else {
+		d.empty = append(d.empty, matasDraftEmpty{"priorities", "Prioriteter kan ikke udledes. Valgfrit."})
+	}
 	d.empty = append(d.empty,
-		matasDraftEmpty{"priorities", "Prioriteter kan ikke udledes. Valgfrit."},
 		matasDraftEmpty{"terms", "Projektets egne termer kan ikke udledes; fælles termer hører til i porteføljekonteksten. Valgfrit."})
 	return d, nil
 }
@@ -428,8 +455,11 @@ func matasDraftView(scope string, ref map[string]any, d *matasDraft, current map
 		draft["owner"] = ""
 	}
 	out := map[string]any{"scope": scope, "draft": draft, "sources": d.sources, "empty": d.empty, "questions": matasFirst(d.questions, 4),
-		"left_out": d.leftOut, "required": []string{"goals"}, "most_important": []string{"goals", "decision_rights", "sources"},
-		"note": "A draft; nothing is saved. Show it to the owner with where each value comes from, ask the questions, and save only what they approve: multica_save_project_context, or «Kontekst» on the project page. Never fill an empty field with a guess or a name that is not in the diamond."}
+		"suggestions": d.suggestions, "left_out": d.leftOut, "required": []string{"goals"}, "most_important": []string{"goals", "decision_rights", "sources"},
+		"note": "A draft; nothing is saved. Show it to the owner with where each value comes from, ask the questions, and save only what they approve: multica_save_project_context, or «Kontekst» on the project page. suggestions are not in the draft: ask about each one as a question with its source («Er målet …? Kilde: …») and put in the context only what the owner confirms, in their words. Never fill an empty field with a guess or a name that is not in the diamond."}
+	if d.suggestions == nil {
+		out["suggestions"] = []matasSuggestion{}
+	}
 	if ref != nil {
 		out["project"] = ref
 	}
@@ -642,7 +672,7 @@ func (h *Handler) mcpSaveProjectContext(r *http.Request, raw json.RawMessage) (a
 func matasContextDraftTools(str func(string) map[string]any, obj func([]string, map[string]any) map[string]any, ro map[string]any) []any {
 	ctxSchema := map[string]any{"type": "object", "description": "The whole context as approved: goals (1–3, required), priorities, milestones [{date, what}], decision_rights {business, product, platform, technical, steerco}, sources [{type, name, url}], not_sources, watch_for, terms [{term, meaning}]; owner only for the portfolio. It replaces the stored context."}
 	return []any{
-		map[string]any{"name": "multica_draft_project_context", "description": "Draft a project's context from what Multica holds, so the owners correct and approve it instead of writing it from scratch: decision rights from the diamond, sources from the intake's ClickUp link and the project's repositories, the end date as a milestone, released risks from its typed memory as what to watch for. Every filled value is listed under sources with where it comes from; fields that cannot be derived stay empty (listed under empty), with 3–4 questions for the interview (goals, holes in the decision rights, names that look alike but are not sources). Nothing already in the portfolio context is repeated (left_out). Pass \"portfolio\" for a first draft of the portfolio context with the terms and risks every project shares (admins only). Only for the diamond's owners and workspace admins. Saves nothing.", "inputSchema": obj([]string{"project_id"}, map[string]any{
+		map[string]any{"name": "multica_draft_project_context", "description": "Draft a project's context from what Multica holds, so the owners correct and approve it instead of writing it from scratch: decision rights from the diamond, sources from the intake's ClickUp link and the project's repositories, the end date as a milestone, released risks from its typed memory as what to watch for. Every filled value is listed under sources with where it comes from. Goals, priorities and milestones the owners already wrote (the project description in Multica, the linked ClickUp task's description, decided or recorded posts in the released memory) come as suggestions, each with its source and never in the draft: ask the owner to confirm each one. Fields that cannot be derived stay empty (listed under empty), with 3–4 questions for the interview (goals, holes in the decision rights, names that look alike but are not sources). Nothing already in the portfolio context is repeated (left_out). Pass \"portfolio\" for a first draft of the portfolio context with the terms and risks every project shares (admins only). Only for the diamond's owners and workspace admins. Saves nothing.", "inputSchema": obj([]string{"project_id"}, map[string]any{
 			"project_id": str("Project UUID, project number (e.g. 1000-3), or \"portfolio\"."),
 		}), "annotations": ro},
 		map[string]any{"name": "multica_save_project_context", "description": "Save a project's context as you, after you have shown the person the whole context and they approved it. The same server check as the «Kontekst» tab: only the diamond's owners and workspace admins (the portfolio: admins), never agents; the value is validated and stored with you as updated_by. Pass based_on_updated_at from the draft's current.updated_at (empty string when there was none) so a newer edit is never overwritten.", "inputSchema": obj([]string{"project_id", "context"}, map[string]any{

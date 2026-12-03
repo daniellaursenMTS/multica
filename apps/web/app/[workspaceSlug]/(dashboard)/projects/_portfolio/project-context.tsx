@@ -18,6 +18,8 @@ import type { Row } from "./portfolio";
 // marks `ctx_synced` with the updated_at it applied. Agents propose changes as tasks in review.
 // «Lav udkast» (MATA-266) fills the form's empty fields from what Multica can derive, with a source
 // per value and the questions only the owners can answer; nothing is saved until they press Gem.
+// Goals, priorities and milestones the owners already wrote elsewhere come as suggestions with their
+// source (MATA-346); they stay out of the form until the owner presses «Brug» on one.
 
 export const AREAS = [
   ["business", "Forretning"], ["product", "Produkt"], ["platform", "Platform"], ["technical", "Teknik"], ["steerco", "Styregruppe"],
@@ -86,9 +88,12 @@ export function contextAge(c: ProjectContext | null, now = new Date()): { days: 
 
 /** A draft from Multica (GET /api/projects/{id}/context-draft): what it could derive, each value
  * with its source, what stays empty and why, and the questions only the owners can answer. */
+export interface Suggestion { field: "goals" | "priorities" | "milestones"; value: string; date?: string; source: string }
 export interface ContextDraft {
   draft: ProjectContext;
   sources: { field: string; value: string; source: string }[];
+  /** Read from the description, the ClickUp task and the released memory; never in `draft`. */
+  suggestions: Suggestion[];
   empty: { field: string; why: string }[];
   questions: { field: string; text: string; hints?: string[] }[];
   left_out: { field: string; value: string; source: string }[];
@@ -98,8 +103,21 @@ export function parseDraft(raw: unknown): ContextDraft | null {
   const d = raw as Partial<ContextDraft> | null;
   if (!d || typeof d !== "object" || !d.draft || !Array.isArray(d.draft.goals)) return null;
   return {
-    draft: { ...empty(), ...d.draft }, sources: d.sources ?? [], empty: d.empty ?? [], questions: d.questions ?? [], left_out: d.left_out ?? [],
+    draft: { ...empty(), ...d.draft }, sources: d.sources ?? [], suggestions: d.suggestions ?? [], empty: d.empty ?? [], questions: d.questions ?? [],
+    left_out: d.left_out ?? [],
   };
+}
+
+/** The form with a suggestion added, or null when it is there already or the field is full. */
+export function withSuggestion(c: ProjectContext, s: Suggestion): ProjectContext | null {
+  const same = (x: string) => x.trim().toLowerCase() === s.value.trim().toLowerCase();
+  if (s.field === "milestones") {
+    if (!s.date || c.milestones.some((m) => m.date === s.date && same(m.what))) return null;
+    return { ...c, milestones: [...c.milestones, { date: s.date, what: s.value }] };
+  }
+  const lines = c[s.field].filter((x) => x.trim());
+  if (lines.some(same) || lines.length >= 3) return null;
+  return { ...c, [s.field]: [...lines, s.value] };
 }
 
 /** The draft fills only what the form has empty; what the owners wrote is kept. */
@@ -289,8 +307,8 @@ function SourceRows({ label, tag, value, onChange, linkRequired }: { label: stri
   );
 }
 
-/** What the draft filled in and from where, and what only the owners can answer. */
-function DraftNotes({ draft }: { draft: ContextDraft }) {
+/** What the draft filled in and from where, its suggestions, and what only the owners can answer. */
+function DraftNotes({ draft, form, onUse }: { draft: ContextDraft; form: ProjectContext; onUse: (c: ProjectContext) => void }) {
   return (
     <section className="flex flex-col gap-3 rounded-md border border-dashed px-3 py-2 text-sm" aria-label="Udkast fra Multica">
       <p className="text-muted-foreground">
@@ -302,6 +320,24 @@ function DraftNotes({ draft }: { draft: ContextDraft }) {
           <h3 className="font-medium">Udfyldt, med kilde</h3>
           <ul className="list-disc pl-5">
             {draft.sources.map((s, i) => <li key={i}><span className="text-muted-foreground">{fieldLabel(s.field)}:</span> {s.value} <span className="text-muted-foreground">— {s.source}</span></li>)}
+          </ul>
+        </div>
+      )}
+      {draft.suggestions.length > 0 && (
+        <div>
+          <h3 className="font-medium">Forslag — bekræft før du bruger dem</h3>
+          <p className="text-xs text-muted-foreground">Fundet i det, I har skrevet andre steder. Intet er sat ind; tryk Brug, hvis det passer, og ret ordlyden bagefter.</p>
+          <ul className="list-disc pl-5">
+            {draft.suggestions.map((s, i) => {
+              const next = withSuggestion(form, s);
+              return (
+                <li key={i}>
+                  <span className="text-muted-foreground">{fieldLabel(s.field)}:</span> {s.date && <>{s.date} </>}{s.value}{" "}
+                  <span className="text-muted-foreground">— {s.source}</span>{" "}
+                  <button type="button" className={`${linkBtn} disabled:opacity-50`} disabled={!next} aria-label={`Brug forslag: ${s.value}`} onClick={() => next && onUse(next)}>Brug</button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -332,7 +368,7 @@ export function ContextForm({ initial, portfolio = false, onSave, onCancel, savi
   const problem = contextProblem(clean);
   return (
     <form className="flex flex-col gap-5 rounded-lg border p-4" onSubmit={(e) => { e.preventDefault(); if (!problem) onSave(clean); }}>
-      {draft && <DraftNotes draft={draft} />}
+      {draft && <DraftNotes draft={draft} form={c} onUse={setC} />}
       <p className="text-xs text-muted-foreground">Kun mål er krævet. Mål, beslutningsret og kilder er det vigtigste for agenterne; resten må gerne stå tomt.</p>
       {portfolio && (
         <label className="flex flex-col gap-1 text-sm">

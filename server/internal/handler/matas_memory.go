@@ -439,13 +439,14 @@ func matasBuildDecisionLog(posts []matasMemoryPost) map[string]any {
 // matasMemoryScope is what one member may read: every project in the workspace with its intake
 // metadata and memory view, and whether the member reads its posts.
 type matasMemoryProject struct {
-	ID       string
-	Title    string
-	Number   string
-	Meta     map[string]json.RawMessage
-	View     matasMemoryView
-	HasView  bool
-	Readable bool
+	ID          string
+	Title       string
+	Description string
+	Number      string
+	Meta        map[string]json.RawMessage
+	View        matasMemoryView
+	HasView     bool
+	Readable    bool
 }
 
 func (p matasMemoryProject) ref() map[string]any {
@@ -464,6 +465,12 @@ func (h *Handler) matasMemoryScope(r *http.Request, ws, member pgtype.UUID, only
 		return nil, errors.New("could not read your account")
 	}
 	role := h.matasRole(r, ws, member)
+	return h.matasScope(r, ws, only, everyProject, func(m map[string]json.RawMessage) bool { return matasMemoryReadable(m, user.Email, role) })
+}
+
+// matasScope is matasMemoryScope for any reader: readable says, from a project's intake metadata,
+// whether the reader reads its content.
+func (h *Handler) matasScope(r *http.Request, ws pgtype.UUID, only *pgtype.UUID, everyProject bool, readable func(map[string]json.RawMessage) bool) ([]matasMemoryProject, error) {
 	intakes, err := h.matasIntakes(r, ws)
 	if err != nil {
 		return nil, errors.New("could not read project fields")
@@ -497,8 +504,8 @@ func (h *Handler) matasMemoryScope(r *http.Request, ws, member pgtype.UUID, only
 		}
 		m := intakes[id]
 		v, has := views[id]
-		out = append(out, matasMemoryProject{ID: id, Title: project.Title, Number: metaString(m, matasNumberKey), Meta: m,
-			View: v, HasView: has, Readable: matasMemoryReadable(m, user.Email, role)})
+		out = append(out, matasMemoryProject{ID: id, Title: project.Title, Description: project.Description.String, Number: metaString(m, matasNumberKey),
+			Meta: m, View: v, HasView: has, Readable: readable(m)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
 	return out, nil

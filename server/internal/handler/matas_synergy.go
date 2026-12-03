@@ -15,10 +15,10 @@ import (
 
 // Synergy check (MATA-265): before something is built, what was done before, what is in progress,
 // what is decided, and a recommendation. It uses only what the backend already has: the typed
-// memory views, the projects' contexts and the issues in projects; no store of its own and no
-// embeddings. An item matches when it contains words of the idea, or a term from a project
-// context that the idea names, and the answer says which words matched. Issues without a project
-// are left out.
+// memory views, the projects themselves (name and description) and their contexts, and the issues
+// in projects; no store of its own and no embeddings. An item matches when it contains words of
+// the idea, or a term from a project context that the idea names, and the answer says which words
+// matched. Issues without a project are left out.
 //
 // Sharing is as for multica_search_memory: content only from projects the caller may read; for
 // any other project the project, how many items matched and whom to ask.
@@ -203,7 +203,12 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 	} else if p, ok := matasProjectInText(idea, scope); ok {
 		about = &p
 	}
+	return h.matasSynergy(r, ws, scope, about, idea, since, until, limit)
+}
 
+// matasSynergy is the check for a reader whose projects are scope: content from the readable ones,
+// for the rest only the project, how many items matched and whom to ask.
+func (h *Handler) matasSynergy(r *http.Request, ws pgtype.UUID, scope []matasMemoryProject, about *matasMemoryProject, idea, since, until string, limit int) (map[string]any, error) {
 	// Terms: the idea's own words, plus any term from a readable project's context that the idea
 	// names as a whole (e.g. «Knowledge Hub»).
 	terms := matasIdeaTerms(idea)
@@ -281,6 +286,9 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 			if hay, _, ok := matasContextHay(p.Meta); ok && matches(hay) != nil {
 				n++
 			}
+			if matches(p.Title+" "+p.Description) != nil {
+				n++
+			}
 			if n > 0 {
 				withheld = append(withheld, map[string]any{"project": p.ref(), "matching": n, "ask": matasMemoryAsk(p.Meta),
 					"note": "Not shared with you. Name the project and whom to ask; do not guess at its content."})
@@ -288,13 +296,28 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 			}
 			continue
 		}
+		// The project itself is related when its name or description, or its context, matches. The
+		// project the idea belongs to names itself, so its name does not count.
+		var rel []string
+		if m := matches(p.Title + " " + p.Description); m != nil && (about == nil || about.ID != p.ID) {
+			rel = m
+			trail.Used = append(trail.Used, matasTrailUsed{ID: matasNumbered(p.Number, p.Title), Project: p.ref(), Source: "project name and description",
+				Why: "its name or description mentions " + matasQuoted(m)})
+		}
 		if hay, _, ok := matasContextHay(p.Meta); ok {
 			trail.Reviewed.Sources = append(trail.Reviewed.Sources, matasTrailSource{Kind: "context", Project: p.ref(), Count: 1})
 			if m := matches(hay); m != nil {
-				related = append(related, map[string]any{"project": p.ref(), "matched": m, "ask": matasMemoryAsk(p.Meta)})
+				for _, t := range m {
+					if !slices.Contains(rel, t) {
+						rel = append(rel, t)
+					}
+				}
 				trail.Used = append(trail.Used, matasTrailUsed{ID: matasNumbered(p.Number, p.Title) + " context", Project: p.ref(), Source: "project context",
 					Why: "its goals, priorities or terms mention " + matasQuoted(m)})
 			}
+		}
+		if rel != nil {
+			related = append(related, map[string]any{"project": p.ref(), "matched": rel, "ask": matasMemoryAsk(p.Meta)})
 		}
 		if n := issueCounts[p.ID]; n > 0 {
 			reviewedIssues += n
@@ -389,6 +412,18 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 		return strings.Join(out, ", ")
 	}
 	rec := []string{}
+	if len(related) > 0 {
+		names := []string{}
+		for i, rp := range related {
+			if i == 3 {
+				break
+			}
+			ref := rp.(map[string]any)["project"].(map[string]any)
+			number, _ := ref["number"].(string)
+			names = append(names, matasNumbered(number, ref["title"].(string)))
+		}
+		rec = append(rec, fmt.Sprintf("Related projects exist (%s); ask their owners (see related_projects).", strings.Join(names, ", ")))
+	}
 	if d := parts["decided"]; len(d) > 0 {
 		rec = append(rec, fmt.Sprintf("Read what is decided first (%s); it may settle or limit the idea.", ids(d)))
 	}
@@ -416,7 +451,7 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 }
 
 func matasSynergyTool(str func(string) map[string]any, obj func([]string, map[string]any) map[string]any, ro map[string]any) any {
-	return map[string]any{"name": "multica_synergy_check", "description": "Synergy check for an idea or task before it is built, in four parts: done_before (closed issues, events and facts), in_progress (open issues, risks and open questions), decided (decisions that hold, constraints, preferences) and a recommendation with confidence (low, medium, high). Matching is by the idea's words and the terms of project contexts it names; each item says which words matched. Uses only projects you may read; others are listed under withheld with the number of matches and whom to ask, never with content. Issues without a project are not included. trail shows how the answer was reached: interpreted_as, reviewed, used, discarded (superseded, proposal, not_shared), recommendation, confidence and missing. Cite ids and sources.", "inputSchema": obj([]string{"idea"}, map[string]any{
+	return map[string]any{"name": "multica_synergy_check", "description": "Synergy check for an idea or task before it is built, in four parts: done_before (closed issues, events and facts), in_progress (open issues, risks and open questions), decided (decisions that hold, constraints, preferences) and a recommendation with confidence (low, medium, high), plus related_projects whose name, description or context match. Matching is by the idea's words and the terms of project contexts it names; each item says which words matched. Uses only projects you may read; others are listed under withheld with the number of matches and whom to ask, never with content. Issues without a project are not included. trail shows how the answer was reached: interpreted_as, reviewed, used, discarded (superseded, proposal, not_shared), recommendation, confidence and missing. Cite ids and sources.", "inputSchema": obj([]string{"idea"}, map[string]any{
 		"idea":       str("The idea or task in free text, 1–4000 characters."),
 		"project_id": str("Optional project the idea belongs to: UUID or project number, e.g. 1000-3. The check still looks across every project you may read."),
 		"since":      str("Only items from this day on, YYYY-MM-DD."),

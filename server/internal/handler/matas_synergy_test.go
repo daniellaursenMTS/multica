@@ -2,8 +2,12 @@ package handler
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/multica-ai/multica/server/internal/testutil"
 )
 
 func TestMatasIdeaTerms(t *testing.T) {
@@ -73,7 +77,8 @@ func TestIncomingMCPSynergyCheck(t *testing.T) {
 			continue // a project of another test in the shared workspace
 		}
 		reasons[d.ID] = d.Reason
-		if d.Reason == matasDiscardNotShared && (d.ID != "" || d.Matching != 2 || d.Project["number"] != numC) {
+		// Gamma's issue, its decision and its name (the tag is in the idea).
+		if d.Reason == matasDiscardNotShared && (d.ID != "" || d.Matching != 3 || d.Project["number"] != numC) {
 			t.Fatalf("not shared %+v", d)
 		}
 	}
@@ -105,5 +110,92 @@ func TestIncomingMCPSynergyCheck(t *testing.T) {
 	}
 	if len(tr.Used) != 0 || tr.Confidence != "low" || len(tr.Missing) != 1 || !strings.Contains(tr.Recommendation, "Nothing similar") {
 		t.Fatalf("empty trail %+v", tr)
+	}
+}
+
+func TestMatasSynergyOnNewDiamond(t *testing.T) {
+	f := newMemoryFixture(t)
+	tag := f.tag
+	owner, ownerEmail := f.member("Olivia")
+	full := `{"mode":"full","at":"2026-11-20"}`
+	numShared, numHidden := "VT"+tag+"-1", "MR"+tag+"-1"
+	shared := f.project("Videotransskribering", numShared, map[string]any{"po": map[string]any{"person": "Ina"}}, nil,
+		map[string]any{"kh_share": full, "kh_synced": full})
+	f.issue(shared, "Transskribering af video fra møder "+tag, "done")
+	f.project("Mødereferater", numHidden, map[string]any{"po": map[string]any{"person": "Bo"}},
+		[]matasMemoryPost{{ID: numHidden + "/B-001", Type: "decision", Text: "Hemmelig: videotransskribering i Teams.", SaidAt: "2026-11-20", Source: "MATA-9", Status: "decision"}}, nil)
+
+	intakeOf := func(project string) string {
+		var id string
+		dbfx.QueryRow(t, `SELECT id FROM issue WHERE project_id = $1 AND metadata ? 'pf_intake'`, project).Scan(&id)
+		return id
+	}
+	set := func(issue, key, value string) (int, map[string]any) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		req := withURLParams(newRequest("PUT", "/api/issues/"+issue+"/metadata/"+key, json.RawMessage(`{"value":`+value+`}`)), "id", issue, "key", key)
+		testHandler.SetIssueMetadataKey(w, req)
+		var resp struct {
+			Metadata map[string]any `json:"metadata"`
+		}
+		_ = json.NewDecoder(w.Body).Decode(&resp)
+		return w.Code, resp.Metadata
+	}
+	comments := func(issue string) []string {
+		var out []string
+		dbfx.QueryRow(t, `SELECT coalesce(array_agg(content), '{}') FROM comment WHERE issue_id = $1`, issue).Scan(&out)
+		return out
+	}
+	inbox := func(issue string) int {
+		var n int
+		dbfx.QueryRow(t, `SELECT count(*) FROM inbox_item WHERE recipient_id = $1 AND issue_id = $2`, owner, issue).Scan(&n)
+		return n
+	}
+
+	// A new project named like an existing one: one comment with the ids, one inbox item for its owner.
+	project := f.project("Videotransskribering", "", map[string]any{"po": map[string]any{"person": "Olivia", "email": ownerEmail}}, nil, nil)
+	f.issue(project, "Videotransskribering pilot "+tag, "todo")
+	intake := intakeOf(project)
+	code, meta := set(intake, "dia_synced_spec", `"{}"`)
+	checked, _ := meta[matasSynergyCheckedKey].(map[string]any)
+	if code != 200 || checked == nil || checked["found"].(float64) < 3 || checked["notified"] != float64(1) {
+		t.Fatalf("syn_checked %d %v", code, meta[matasSynergyCheckedKey])
+	}
+	got := comments(intake)
+	if len(got) != 1 {
+		t.Fatalf("comments %v", got)
+	}
+	c := got[0]
+	for _, want := range []string{"[" + numShared + "] Videotransskribering", "Transskribering af video fra møder", numHidden + ": ", "Spørg Product Owner: Bo", "Sikkerhed: "} {
+		if !strings.Contains(c, want) {
+			t.Errorf("comment lacks %q:\n%s", want, c)
+		}
+	}
+	for _, leak := range []string{"Mødereferater", "Hemmelig", numHidden + "/B-001", "pilot"} {
+		if strings.Contains(c, leak) {
+			t.Errorf("comment has %q:\n%s", leak, c)
+		}
+	}
+	if n := inbox(intake); n != 1 {
+		t.Fatalf("inbox items %d", n)
+	}
+
+	// Once only: the sync setting the marker again, or anyone setting syn_checked, adds nothing.
+	if code, _ := set(intake, "dia_synced_spec", `"{\"v\":2}"`); code != 200 || len(comments(intake)) != 1 || inbox(intake) != 1 {
+		t.Fatalf("second sync %d: %d comments, %d inbox", code, len(comments(intake)), inbox(intake))
+	}
+	if code, _ := set(intake, matasSynergyCheckedKey, `"x"`); code != http.StatusBadRequest {
+		t.Fatalf("set syn_checked: %d", code)
+	}
+
+	// Nothing like it: the check is recorded, and no one hears about it.
+	lone := dbfx.Project(t, "Kvantelager zq"+tag)
+	spec, _ := json.Marshal(map[string]any{"name": "Kvantelager", "roles": map[string]any{"po": map[string]any{"person": "Olivia", "email": ownerEmail}}})
+	raw, _ := json.Marshal(map[string]any{"pf_intake": true, "dia_spec": string(spec)})
+	loneIntake := dbfx.Issue(t, "Intake — Kvantelager", testutil.Cols{"status": "done", "project_id": lone, "number": f.number(), "metadata": string(raw)})
+	dbfx.Cleanup(t, `DELETE FROM issue WHERE project_id = $1`, lone)
+	_, meta = set(loneIntake, "dia_synced_spec", `"{}"`)
+	if checked, _ := meta[matasSynergyCheckedKey].(map[string]any); checked == nil || checked["found"] != float64(0) || len(comments(loneIntake)) != 0 || inbox(loneIntake) != 0 {
+		t.Fatalf("nothing found: %v, %d comments", meta[matasSynergyCheckedKey], len(comments(loneIntake)))
 	}
 }

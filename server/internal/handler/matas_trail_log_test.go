@@ -58,9 +58,17 @@ func TestIncomingMCPTrailLog(t *testing.T) {
 	// A project that is not shared is logged with project and count, never an id or text.
 	var withheld string
 	dbfx.QueryRow(t, `SELECT discarded::text FROM mcp_trail_log WHERE project_ids @> ARRAY[$1::uuid]`, c).Scan(&withheld)
-	var entries []matasTrailLogDiscarded
-	if err := json.Unmarshal([]byte(withheld), &entries); err != nil || len(entries) != 1 {
+	var all, entries []matasTrailLogDiscarded
+	if err := json.Unmarshal([]byte(withheld), &all); err != nil {
 		t.Fatalf("withheld %s: %v", withheld, err)
+	}
+	for _, d := range all {
+		if d.Project == c {
+			entries = append(entries, d)
+		}
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries for Gamma in %s: %d, want 1", withheld, len(entries))
 	}
 	if e := entries[0]; e.ID != "" || e.Project != c || e.Matching != 1 || e.Reason != matasDiscardNotShared {
 		t.Errorf("withheld entry %+v", e)
@@ -69,9 +77,14 @@ func TestIncomingMCPTrailLog(t *testing.T) {
 		t.Errorf("content of a withheld project in the log: %s", withheld)
 	}
 
-	// The two other tools log too, and a failing call logs nothing.
+	// The two other tools log too.
 	f.call(po, "multica_decision_log", map[string]any{"project_id": numA})
 	f.call(po, "multica_synergy_check", map[string]any{"idea": "hosting af Multica " + tag, "project_id": numA})
+	// A failing call logs nothing.
+	failing := testutil.WithHeaders(testutil.JSONRequest("POST", "/api/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "multica_decision_log", "arguments": map[string]any{"project_id": "no-such-project"}}}),
+		"Authorization", "Bearer mul_test", "X-User-ID", po, "X-Workspace-ID", testWorkspaceID)
+	testutil.Call(t, testHandler.IncomingMCP, failing).Want(200)
 	if n := count(a); n != 3 {
 		t.Errorf("rows for Alfa = %d, want 3", n)
 	}

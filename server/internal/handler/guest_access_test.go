@@ -280,6 +280,13 @@ func TestDemotedGuestCannotReadProjectlessNotifications(t *testing.T) {
 // a member, the way builds before guests read 'guest'.
 func TestUnknownMemberRoleGrantsNothing(t *testing.T) {
 	ctx := context.Background()
+	// Matas (MATA-423): restore the constraint the migrations left, not upstream's list, which
+	// lacks viewer (90001_matas_viewer_role) and would reject it for every later test.
+	var original string
+	if err := testPool.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint
+		WHERE conrelid = 'member'::regclass AND conname = 'member_role_check'`).Scan(&original); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := testPool.Exec(ctx, `ALTER TABLE member DROP CONSTRAINT IF EXISTS member_role_check,
 		ADD CONSTRAINT member_role_check CHECK (role IN ('owner', 'admin', 'member', 'guest', 'future_role')) NOT VALID`); err != nil {
 		t.Fatal(err)
@@ -287,7 +294,7 @@ func TestUnknownMemberRoleGrantsNothing(t *testing.T) {
 	t.Cleanup(func() {
 		testPool.Exec(context.Background(), `DELETE FROM member WHERE role = 'future_role'`)
 		testPool.Exec(context.Background(), `ALTER TABLE member DROP CONSTRAINT IF EXISTS member_role_check,
-			ADD CONSTRAINT member_role_check CHECK (role IN ('owner', 'admin', 'member', 'guest')) NOT VALID`)
+			ADD CONSTRAINT member_role_check `+original)
 	})
 	user := createPlainMember(t, fmt.Sprintf("future-role-%s@multica.test", uuid.NewString()[:8]))
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }

@@ -8,7 +8,7 @@ import { useAuthStore } from "@multica/core/auth";
 import { api } from "@multica/core/api";
 import type { Agent, DashboardUsageDaily, Issue, IssueMetadata, IssueMetadataValue, Project, ProjectStatus } from "@multica/core/types";
 import { issueKeys } from "@multica/core/issues/queries";
-import { useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
 import { agentListOptions, memberListOptions } from "@multica/core/workspace/queries";
 import { AppLink } from "@multica/views/navigation";
 import { estimateCost } from "@multica/views/runtimes";
@@ -597,7 +597,7 @@ export function History({ projectId, agentName }: { projectId: string; agentName
           <li key={i.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-3 py-2 text-sm">
             <span className="size-2 rounded-full" style={{ background: ISSUE_STATUS_COLOR[i.status] ?? "#87909e" }} title={i.status_name ?? i.status} />
             <div className="min-w-0">
-              <AppLink href={p.issueDetail(i.id)} className="block truncate font-medium hover:underline">
+              <AppLink href={p.issueDetail(issueRouteRef(i))} className="block truncate font-medium hover:underline">
                 <span className="mr-2 font-mono text-xs text-muted-foreground">{i.identifier}</span>{i.title}
               </AppLink>
               <span className="text-xs text-muted-foreground">
@@ -669,7 +669,7 @@ export function NewTask({ projectId, projectName, agents }: { projectId: string;
         {created && (
           <span className="text-sm text-muted-foreground">
             Oprettet:{" "}
-            <AppLink href={p.issueDetail(created.id)} className="font-medium text-foreground underline underline-offset-4">
+            <AppLink href={p.issueDetail(issueRouteRef(created))} className="font-medium text-foreground underline underline-offset-4">
               {created.identifier} {created.title}
             </AppLink>
           </span>
@@ -1465,7 +1465,7 @@ export function AddUpdate({ row, agents }: { row: Row; agents: Agent[] }) {
         </button>
         {sent && (
           <span className="text-sm text-muted-foreground">
-            <AppLink href={p.issueDetail(sent.id)} className="font-medium text-foreground underline underline-offset-4">{sent.identifier}</AppLink>{" "}
+            <AppLink href={p.issueDetail(issueRouteRef(sent))} className="font-medium text-foreground underline underline-offset-4">{sent.identifier}</AppLink>{" "}
             screenes af GDPR-gaten og lægges i hubben om et par minutter.
           </span>
         )}

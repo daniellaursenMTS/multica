@@ -50,6 +50,10 @@ const nextConfig: NextConfig = {
     // one for 30s lets a click (an Inbox notification, back to an issue just
     // read) render without a server round trip first (MUL-9538).
     staleTimes: { dynamic: 30 },
+    // proxy.ts buffers request bodies and forwards only the first 10MB by
+    // default, which truncates /api/upload-file and hangs the backend. Match
+    // the server's maxUploadSize (server/internal/handler/file.go).
+    proxyClientMaxBodySize: "100mb",
   },
   ...(allowedDevOrigins && allowedDevOrigins.length > 0
     ? { allowedDevOrigins }
@@ -61,12 +65,6 @@ const nextConfig: NextConfig = {
       { pathname: "/images/**", search: "" },
       { pathname: "/usecases/**", search: "" },
     ],
-  },
-  experimental: {
-    // proxy.ts buffers request bodies and forwards only the first 10MB by
-    // default, which truncates /api/upload-file and hangs the backend. Match
-    // the server's maxUploadSize (server/internal/handler/file.go).
-    proxyClientMaxBodySize: "100mb",
   },
   async rewrites() {
     return {

@@ -25,11 +25,11 @@ export type RouteIconName =
   | "CircleUser"
   | "ListTodo"
   | "FolderKanban"
-  | "UsersRound"
-  | "ChartPie"
+  | "UserRound"
+  | "Coins"
   | "Layers"
   | "Zap"
-  | "Gem"
+  | "BriefcaseBusiness"
   | "Bot"
   | "Network"
   | "Users"
@@ -111,9 +111,9 @@ export const WORKSPACE_PAGES: Record<WorkspacePageKey, WorkspacePage> = {
   myIssues: { segment: "my-issues", icon: "CircleUser", navKey: "my_issues" },
   issues: { segment: "issues", icon: "ListTodo", navKey: "issues" },
   projects: { segment: "projects", icon: "FolderKanban", navKey: "projects" },
-  diamonds: { segment: "diamonds", icon: "Gem", navKey: "diamonds" },
-  team: { segment: "team", icon: "UsersRound", navKey: "team" },
-  capex: { segment: "capex", icon: "ChartPie", navKey: "capex" },
+  diamonds: { segment: "diamonds", icon: "BriefcaseBusiness", navKey: "diamonds" },
+  team: { segment: "team", icon: "UserRound", navKey: "team" },
+  capex: { segment: "capex", icon: "Coins", navKey: "capex" },
   views: { segment: "views", icon: "Layers", navKey: "views" },
   autopilots: { segment: "autopilots", icon: "Zap", navKey: "autopilots" },
   agents: { segment: "agents", icon: "Bot", navKey: "agents" },

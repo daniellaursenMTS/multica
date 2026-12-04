@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { api } from "@multica/core/api";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, useWorkspacePaths } from "@multica/core/paths";
 import { AppLink } from "@multica/views/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -75,7 +75,7 @@ const localId = (id: string) => id.split("/").pop() ?? id;
 function Source({ p }: { p: MemoryPost }) {
   const paths = useWorkspacePaths();
   if (p.source_url) return <a href={p.source_url} target="_blank" rel="noreferrer" className="underline underline-offset-4">{p.source}</a>;
-  return <AppLink href={paths.issueDetail(p.source)} className="underline underline-offset-4">{p.source}</AppLink>;
+  return <AppLink href={paths.issueDetail(issueRouteRef({ id: p.source, identifier: p.source }))} className="underline underline-offset-4">{p.source}</AppLink>;
 }
 
 function Meta({ p }: { p: MemoryPost }) {

@@ -32,6 +32,7 @@ import type {
   AgentTask,
   Attachment,
   Issue,
+  IssueMetadata,
   IssueReaction,
   IssueLabelsResponse,
   IssueTableRowsResponse,
@@ -1279,7 +1280,8 @@ describe("project gantt cache invalidation", () => {
 
 describe("Capex usage projections", () => {
   it("refreshes the workspace Capex query after external usage and allocation edits", () => {
-    for (const metadata of [{ capex_usage: true }, { capex_register: true }, { pf_capex: "1000" }]) {
+    const changes: IssueMetadata[] = [{ capex_usage: true }, { capex_register: true }, { pf_capex: "1000" }];
+    for (const metadata of changes) {
       const client = new QueryClient();
       client.setQueryData(["capex", WS_ID], { manual: [] });
       client.setQueryData(["capex", "other"], { manual: [] });

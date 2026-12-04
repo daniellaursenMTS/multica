@@ -275,7 +275,8 @@ func (h *Handler) matasUsageProject(r *http.Request, ws pgtype.UUID) (pgtype.UUI
 func (h *Handler) mcpIssueBroadcast(r *http.Request) func(db.Issue, []db.Attachment, []db.IssueLabel) map[string]any {
 	return func(issue db.Issue, atts []db.Attachment, labels []db.IssueLabel) map[string]any {
 		payload := issueToResponse(issue, h.getIssuePrefix(r.Context(), issue.WorkspaceID))
-		// TODO(upgrade-v0.14 D2): pass the caller's hidden projects instead of none.
+		// The event reaches every member of the workspace, not just the caller, so it passes no
+		// hidden projects, as upstream's broadcasts do; per-reader filtering is the fanout's job.
 		h.fillStatusCategory(r.Context(), issue.WorkspaceID, projectaccess.Hidden{}, &payload)
 		payload.Attachments = []AttachmentResponse{}
 		labelResponses := labelsToResponse(labels)

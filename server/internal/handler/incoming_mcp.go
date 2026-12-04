@@ -290,7 +290,8 @@ func (h *Handler) mcpSubmitIssue(r *http.Request, raw json.RawMessage) (any, err
 	}, service.IssueCreateOpts{Platform: "mcp", AssignedAgentRunFireAt: time.Now(),
 		BroadcastPayload: func(issue db.Issue, atts []db.Attachment, labels []db.IssueLabel) map[string]any {
 			payload := issueToResponse(issue, h.getIssuePrefix(r.Context(), issue.WorkspaceID))
-			// TODO(upgrade-v0.14 D2): pass the caller's hidden projects instead of none.
+			// The event reaches every member of the workspace, not just the caller, so it passes no
+			// hidden projects, as upstream's broadcasts do; per-reader filtering is the fanout's job.
 			h.fillStatusCategory(r.Context(), issue.WorkspaceID, projectaccess.Hidden{}, &payload)
 			payload.Attachments = []AttachmentResponse{}
 			labelResponses := labelsToResponse(labels)

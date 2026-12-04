@@ -3,12 +3,14 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/testutil"
 )
 
@@ -140,8 +142,8 @@ func TestIncomingMCPSubmissionRetryAndRouting(t *testing.T) {
 		t.Fatal("missing review-only guard")
 	}
 	args["text"] = "Changed payload"
-	if incomingCall(t, "multica_submit_issue", args)["isError"] != true {
-		t.Fatal("reused key with changed content")
+	if result := incomingCall(t, "multica_submit_issue", args); result["isError"] != true || !strings.Contains(fmt.Sprint(result["content"]), service.ErrSubmissionConflict.Error()) {
+		t.Fatalf("reused key with changed content: %v", result)
 	}
 	got := incomingCall(t, "multica_get_issue", map[string]any{"id": id})
 	encoded, _ := json.Marshal(got)

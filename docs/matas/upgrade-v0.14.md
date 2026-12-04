@@ -288,14 +288,23 @@ Down: som nu, men gendan upstreams constraint (med `guest`), og slet ikke gæste
 - **Kørt to gange / genstart midt i:** begge filer er idempotente, og løberen springer
   registrerede versioner over.
 
+Prøvet i MATA-423 på en midlertidig database migreret med `5b6b094f2` og med et viewer-medlem
+og en `mcp_trail_log`-række: 303 migrationer kørte (301 upstream og vores 2), begge rækker er
+der bagefter, `schema_migrations` har præcis de 788 versioner, der ligger på disken, readiness
+svarer 200, og et nyt `migrate up` kører intet.
+
 ### 4.5 Fremover
 
 - Matas-migrationer får altid næste nummer i 9xxxx-blokken, aldrig upstreams næste nummer.
-- Ved hver upstream-merge: `git diff <forrige>..<ny> -- server/migrations | grep -E
-  'member_role_check|workspace_invitation_role_check|mcp_trail_log'`. Rører upstream en af
-  dem igen, skal vi have en ny 9xxxx-migration, der genindsætter `viewer`.
-- En test i `viewer_gate_test.go` (eller `matas_roles_test.go`), der efter alle migrationer
-  indsætter en viewer-invitation, fanger det automatisk.
+- Ved hver upstream-merge: `git diff <forrige>..<ny> -- server/migrations server/internal |
+  grep -E 'member_role_check|workspace_invitation_role_check|mcp_trail_log'`. Rører upstream en
+  af dem igen i en migration, skal vi have en ny 9xxxx-migration, der genindsætter `viewer`.
+  Tests tæller med: upstreams `TestUnknownMemberRoleGrantsNothing` (`guest_access_test.go`)
+  gendannede constraint'en med en fast liste uden `viewer`, så alle senere tests og
+  testdatabasen mistede rollen. MATA-423 lod den gendanne den definition, den fandt.
+- `TestMatasViewerSurvivesAllMigrations` (`matas_roles_test.go`) indsætter efter alle
+  migrationer en viewer-invitation og et viewer-medlem og fejler, hvis en af constraint'erne
+  er lukket igen.
 
 ---
 

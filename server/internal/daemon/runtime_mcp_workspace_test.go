@@ -25,7 +25,7 @@ func effectiveServerNames(t *testing.T, provider string, bound []handler.Workspa
 	}
 	// runtime-local is the only server in the fake runtime configuration;
 	// allowing it keeps these tests about the resolver/merge contract.
-	merged, _, err := mergeRuntimeAndAgentMcpConfig(provider, resolved, parseRuntimeMcpAllowList("runtime-local"))
+	merged, _, err := mergeRuntimeAndAgentMcpConfig(provider, "", resolved, parseRuntimeMcpAllowList("runtime-local"))
 	if err != nil {
 		t.Fatalf("mergeRuntimeAndAgentMcpConfig: %v", err)
 	}
@@ -45,7 +45,7 @@ func writeOpencodeRuntimeConfig(t *testing.T, servers string) {
 	t.Helper()
 
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	redirectTestHome(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	dir := filepath.Join(home, ".config", "opencode")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

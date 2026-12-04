@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { codeToHtml, bundledLanguages, type BundledLanguage } from 'shiki'
-import { Copy, Check } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { CopyCheckIcon } from "@multica/ui/components/common/copy-check-icon"
 import { Button } from "@multica/ui/components/ui/button"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@multica/ui/components/ui/tooltip"
 import { cn } from '@multica/ui/lib/utils'
@@ -196,11 +196,7 @@ export function CodeBlock({
                 className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
                 aria-label={t(($) => $.copy_code)}
               >
-                {copied ? (
-                  <Check className="size-3.5 text-success" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
+                <CopyCheckIcon copied={copied} />
               </Button>
             }
           />
@@ -243,7 +239,7 @@ export function InlineCode({
   return (
     <code
       className={cn(
-        'px-1.5 py-0.5 rounded bg-foreground/[0.03] border border-foreground/[0.05] font-mono text-body text-foreground',
+        'px-1.5 py-0.5 rounded-xs bg-foreground/[0.03] border border-foreground/[0.05] font-mono text-body text-foreground',
         CODE_LIGATURE_CLASS,
         className
       )}

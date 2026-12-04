@@ -101,7 +101,7 @@ func TestResolveTaskMcpConfigDeniesRuntimeServersByDefault(t *testing.T) {
 				tc.setup(t)
 				logger, logs := newCapturedLogger()
 
-				got := resolveTaskMcpConfig(tc.provider, agentConfig, "", logger)
+				got := resolveTaskMcpConfig(tc.provider, "", agentConfig, "", logger)
 
 				servers := taskMcpServers(t, got)
 				if _, leaked := servers[tc.runtime]; leaked {
@@ -145,7 +145,7 @@ func TestResolveTaskMcpConfigPassesAllowedRuntimeServers(t *testing.T) {
 				tc.setup(t)
 				logger, logs := newCapturedLogger()
 
-				got := resolveTaskMcpConfig(tc.provider, agentConfig, " other , "+tc.runtime, logger)
+				got := resolveTaskMcpConfig(tc.provider, "", agentConfig, " other , "+tc.runtime, logger)
 
 				servers := taskMcpServers(t, got)
 				if _, ok := servers[tc.runtime]; !ok {
@@ -181,7 +181,7 @@ func TestResolveTaskMcpConfigNeverPassesClaudeLocalScope(t *testing.T) {
 	writeFakeClaudeUserConfig(t)
 	logger, _ := newCapturedLogger()
 
-	got := resolveTaskMcpConfig("claude", nil, "local-hub", logger)
+	got := resolveTaskMcpConfig("claude", "", nil, "local-hub", logger)
 
 	if servers := taskMcpServers(t, got); len(servers) != 0 {
 		t.Fatalf("local-scope server reached the agent: %v", servers)
@@ -198,7 +198,7 @@ func TestResolveTaskMcpConfigFailsClosedOnBrokenUserConfig(t *testing.T) {
 	}
 	logger, logs := newCapturedLogger()
 
-	got := resolveTaskMcpConfig("claude", nil, "user-hub", logger)
+	got := resolveTaskMcpConfig("claude", "", nil, "user-hub", logger)
 
 	if servers := taskMcpServers(t, got); len(servers) != 0 {
 		t.Fatalf("servers = %v, want empty managed set", servers)

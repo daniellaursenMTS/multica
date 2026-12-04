@@ -101,6 +101,23 @@ multica issue comment add MUL-123 --content "Check the regression tests first"
 multica issue runs MUL-123
 ```
 
+`multica issue get <id> --output json` also reads issue attachments whose
+filename ends in `.md` or `.markdown` (case-insensitive). Their exact UTF-8
+text appears in `documents[]` with `attachment_id` and `filename`; the stored
+description, file cards, attachment metadata, and other issue fields are left
+unchanged. Duplicate attachment IDs are read once. Table output never fetches
+document content.
+
+The JSON projection has a combined 64 KiB document-text limit. This is a CLI
+output limit, separate from the 100 MiB upload limit and the attachment content
+endpoint's 2 MiB preview limit. An empty Markdown file is a successful document
+with `content: ""`. If a document exceeds the remaining budget, is not valid
+UTF-8, cannot be read, or the content endpoint returns an error such as 403,
+404, 413, or 415, its entry contains `error.code` and `error.reason` instead of
+`content`; HTTP failures also contain `error.status`. Other readable documents
+remain present and `documents_complete` is `false`. Human-readable warnings go
+to stderr so stdout remains valid JSON.
+
 Read long descriptions or comments from stdin to avoid dealing with newlines and quoting:
 
 ```bash

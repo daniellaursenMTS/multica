@@ -92,6 +92,18 @@ func (e *HTTPError) Error() string {
 	return fmt.Sprintf("%s %s returned %d: %s", e.Method, e.Path, e.StatusCode, strings.TrimSpace(e.Body))
 }
 
+// ResponseTooLargeError reports that a successful response body exceeded the
+// caller's read budget. The body is never read beyond Limit+1 bytes.
+type ResponseTooLargeError struct {
+	Method string
+	Path   string
+	Limit  int64
+}
+
+func (e *ResponseTooLargeError) Error() string {
+	return fmt.Sprintf("%s %s exceeded response limit of %d bytes", e.Method, e.Path, e.Limit)
+}
+
 // newHTTPError builds a *HTTPError from an error response (status >= 400),
 // reading a capped slice of the body. Every Multica API helper funnels its
 // >= 400 responses through this so the top-level FormatError / ExitCodeFor can
@@ -280,6 +292,43 @@ func (c *APIClient) GetJSON(ctx context.Context, path string, out any) error {
 		return nil
 	}
 	return wrapBodyRead(req, json.NewDecoder(resp.Body).Decode(out))
+}
+
+// GetBytesLimited performs an authenticated GET against a server-relative API
+// path and returns the raw response body up to maxBytes. It reads at most one
+// byte beyond that budget so callers can distinguish an exact fit from an
+// oversized response without buffering the full body.
+func (c *APIClient) GetBytesLimited(ctx context.Context, path string, maxBytes int64) ([]byte, error) {
+	if maxBytes < 0 {
+		return nil, fmt.Errorf("response limit must be non-negative")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.setHeaders(req)
+
+	resp, err := c.HTTPClient.Do(req)
+	err = wrapTransport(req, err)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return nil, newHTTPError(http.MethodGet, path, resp)
+	}
+	if resp.ContentLength > maxBytes {
+		return nil, &ResponseTooLargeError{Method: http.MethodGet, Path: path, Limit: maxBytes}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, wrapBodyRead(req, err)
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, &ResponseTooLargeError{Method: http.MethodGet, Path: path, Limit: maxBytes}
+	}
+	return body, nil
 }
 
 // GetJSONWithHeaders performs a GET request, decodes the JSON response, and

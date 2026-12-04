@@ -41,6 +41,17 @@ const (
 	handlerTestWorkspaceSlug = "handler-tests"
 )
 
+// skipOrFailWithoutDB exits when the database cannot be used. With
+// MULTICA_REQUIRE_DB=1 it fails, so "ok" never hides a suite that did not run.
+func skipOrFailWithoutDB(reason string, err error) {
+	if os.Getenv("MULTICA_REQUIRE_DB") == "1" {
+		fmt.Fprintf(os.Stderr, "FAIL: handler tests need a database (MULTICA_REQUIRE_DB=1): %s: %v\n", reason, err)
+		os.Exit(1)
+	}
+	fmt.Printf("SKIPPING ALL handler tests: %s: %v (set MULTICA_REQUIRE_DB=1 to fail instead)\n", reason, err)
+	os.Exit(0)
+}
+
 func TestMain(m *testing.M) {
 	ctx := context.Background()
 	dbURL := os.Getenv("DATABASE_URL")
@@ -50,13 +61,11 @@ func TestMain(m *testing.M) {
 
 	pool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
-		fmt.Printf("Skipping tests: could not connect to database: %v\n", err)
-		os.Exit(0)
+		skipOrFailWithoutDB("could not connect to database", err)
 	}
 	if err := pool.Ping(ctx); err != nil {
-		fmt.Printf("Skipping tests: database not reachable: %v\n", err)
 		pool.Close()
-		os.Exit(0)
+		skipOrFailWithoutDB("database not reachable", err)
 	}
 
 	queries := db.New(pool)

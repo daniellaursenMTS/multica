@@ -381,6 +381,7 @@ This runs:
 Notes:
 
 - Go tests create their own fixture data
+- `go test ./internal/handler/` skips every test when the database is unreachable and still prints `ok`; set `MULTICA_REQUIRE_DB=1` to make that a failure
 - E2E tests create their own workspace and issue fixtures
 - the check flow starts backend/frontend only if they are not already running
 

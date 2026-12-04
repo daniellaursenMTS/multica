@@ -563,10 +563,14 @@ func (s *IssueService) createOnce(ctx context.Context, p IssueCreateParams, opts
 			return IssueCreateResult{}, err
 		}
 		for key, value := range metadata {
-			issue, err = qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value})
-			if err != nil {
+			// The keys are new on a new issue, so a missing row is an unchanged value.
+			if _, err = qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return IssueCreateResult{}, fmt.Errorf("set submission metadata: %w", err)
 			}
+		}
+		// SetIssueMetadataKey returns only id, metadata and revision; read the whole row back.
+		if issue, err = qtx.GetIssueInWorkspace(ctx, db.GetIssueInWorkspaceParams{ID: issue.ID, WorkspaceID: p.WorkspaceID}); err != nil {
+			return IssueCreateResult{}, fmt.Errorf("read submitted issue: %w", err)
 		}
 	}
 

@@ -128,7 +128,7 @@ func (h *Handler) matasAssignProjectNumber(ctx context.Context, issue db.Issue) 
 		return issue, false, err
 	}
 	value, _ := json.Marshal(number)
-	updated, err := qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: issue.WorkspaceID, Key: matasNumberKey, Value: value})
+	updated, err := matasSetIssueMetadataKey(ctx, qtx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: issue.WorkspaceID, Key: matasNumberKey, Value: value})
 	if err != nil {
 		return issue, false, err
 	}

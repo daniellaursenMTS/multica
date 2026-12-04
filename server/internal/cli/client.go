@@ -103,6 +103,7 @@ type ResponseTooLargeError struct {
 func (e *ResponseTooLargeError) Error() string {
 	return fmt.Sprintf("%s %s exceeded response limit of %d bytes", e.Method, e.Path, e.Limit)
 }
+
 // maxErrorBodyBytes caps how much of an error response is kept. It must hold
 // a whole structured error: a workflow's 409 status mapping plan lists one row
 // per status in use (up to 50) and runs past 4 KiB, and a truncated body no

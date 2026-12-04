@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/projectaccess"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -274,7 +275,8 @@ func (h *Handler) matasUsageProject(r *http.Request, ws pgtype.UUID) (pgtype.UUI
 func (h *Handler) mcpIssueBroadcast(r *http.Request) func(db.Issue, []db.Attachment, []db.IssueLabel) map[string]any {
 	return func(issue db.Issue, atts []db.Attachment, labels []db.IssueLabel) map[string]any {
 		payload := issueToResponse(issue, h.getIssuePrefix(r.Context(), issue.WorkspaceID))
-		h.fillStatusCategory(r.Context(), issue.WorkspaceID, &payload)
+		// TODO(upgrade-v0.14 D2): pass the caller's hidden projects instead of none.
+		h.fillStatusCategory(r.Context(), issue.WorkspaceID, projectaccess.Hidden{}, &payload)
 		payload.Attachments = []AttachmentResponse{}
 		labelResponses := labelsToResponse(labels)
 		payload.Labels = &labelResponses
@@ -423,7 +425,7 @@ func (h *Handler) mcpReportUsage(r *http.Request, raw json.RawMessage) (any, err
 	qtx := h.Queries.WithTx(tx)
 	var updated db.Issue
 	for _, k := range []string{"capex_usage_id", "capex_usage_data", "capex_usage_source", "capex_usage_reporter", "capex_usage_reported_at", "capex_usage_request_id", "capex_usage"} {
-		updated, err = qtx.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issueID, WorkspaceID: ws, Key: k, Value: metadata[k]})
+		updated, err = matasSetIssueMetadataKey(r.Context(), qtx, db.SetIssueMetadataKeyParams{ID: issueID, WorkspaceID: ws, Key: k, Value: metadata[k]})
 		if err != nil {
 			return nil, errors.New("Multica could not accept this; retry with the same request_id")
 		}

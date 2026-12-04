@@ -408,7 +408,7 @@ func (h *Handler) mcpAskProject(r *http.Request, raw json.RawMessage) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	title := "Spørgsmål: " + truncateRunes(q, 120)
+	title := "Spørgsmål: " + matasTruncate(q, 120)
 	return h.matasCreate(r, p.RequestID, title, text+"\n\nSvar i én kommentar. Brug kun projekter, som ejerne har delt.\n", project, agent, "todo",
 		map[string]json.RawMessage{"mcp_kind": json.RawMessage(`"ask"`)})
 }
@@ -543,7 +543,7 @@ func (h *Handler) matasAnswer(r *http.Request, issue db.Issue) string {
 	return ""
 }
 
-func truncateRunes(s string, n int) string {
+func matasTruncate(s string, n int) string {
 	r := []rune(strings.Join(strings.Fields(s), " "))
 	if len(r) <= n {
 		return string(r)

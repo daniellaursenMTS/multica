@@ -264,17 +264,28 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to set metadata key")
 		return
 	}
-	// A Matas project gets its project number when its intake first has a Capex. The key is
-	// already written; a failed assignment is retried the next time pf_capex is set.
-	if key == "pf_capex" || key == "pf_intake" {
-		if numbered, _, err := h.matasAssignProjectNumber(r.Context(), updated); err != nil {
-			slog.Warn("project number not assigned", append(logger.RequestAttrs(r), "error", err, "issue_id", issueID)...)
+	// The Matas hooks below work on the whole issue; the write returns only its metadata.
+	// TODO(upgrade-v0.14 D2): an unchanged value now returns early above, so setting the same
+	// pf_capex again no longer retries a failed project number.
+	if key == "pf_capex" || key == "pf_intake" || key == "dia_synced_spec" {
+		full, getErr := h.Queries.GetIssueInWorkspace(r.Context(), db.GetIssueInWorkspaceParams{ID: updated.ID, WorkspaceID: updated.WorkspaceID})
+		if getErr != nil {
+			slog.Warn("issue not read for the Matas metadata hooks", append(logger.RequestAttrs(r), "error", getErr, "issue_id", issueID)...)
 		} else {
-			updated = numbered
+			// A Matas project gets its project number when its intake first has a Capex. The key is
+			// already written; a failed assignment is retried the next time pf_capex is set.
+			if key == "pf_capex" || key == "pf_intake" {
+				if numbered, _, err := h.matasAssignProjectNumber(r.Context(), full); err != nil {
+					slog.Warn("project number not assigned", append(logger.RequestAttrs(r), "error", err, "issue_id", issueID)...)
+				} else {
+					full = numbered
+				}
+			}
+			// A new diamond, applied by diamond-sync for the first time, gets a synergy check (MATA-347).
+			full = h.matasSynergyOnNewDiamond(r, full, key, existing)
+			updated = db.SetIssueMetadataKeyRow{ID: full.ID, WorkspaceID: full.WorkspaceID, Metadata: full.Metadata, Revision: full.Revision}
 		}
 	}
-	// A new diamond, applied by diamond-sync for the first time, gets a synergy check (MATA-347).
-	updated = h.matasSynergyOnNewDiamond(r, updated, key, existing)
 	h.recordIssueMetadataMutation(r, "set", "changed", issueID, key, queryDuration)
 
 	workspaceID := uuidToString(updated.WorkspaceID)

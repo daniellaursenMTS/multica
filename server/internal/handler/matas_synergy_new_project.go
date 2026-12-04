@@ -93,7 +93,7 @@ func (h *Handler) matasSynergyOnNewDiamond(r *http.Request, issue db.Issue, key 
 		marker["notified"] = h.matasSynergyNotify(r, issue, m, project.Title, found, result["confidence"], comment)
 	}
 	value, _ := json.Marshal(marker)
-	updated, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{
+	updated, err := matasSetIssueMetadataKey(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{
 		ID: issue.ID, WorkspaceID: issue.WorkspaceID, Key: matasSynergyCheckedKey, Value: value,
 	})
 	if err != nil {

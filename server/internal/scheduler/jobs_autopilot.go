@@ -313,7 +313,7 @@ func autopilotPlansForScope(cache *autopilotScheduleCache, maxLateness time.Dura
 		// Enumerate only dispatchable history so the 1024-entry cap cannot
 		// hide recent occurrences after a long pause. Subtract 1ns because
 		// enumeration excludes `after`, but the lateness bound is inclusive.
-		if floor := now.Add(-maxAutopilotScheduleLateness); after.Before(floor) {
+		if floor := now.Add(-maxLateness); after.Before(floor) {
 			after = floor.Add(-time.Nanosecond)
 		}
 

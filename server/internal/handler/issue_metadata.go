@@ -229,6 +229,14 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 		})
 	})
 	queryDuration := time.Since(queryStarted)
+	// The Matas hooks run on a changed and an unchanged value alike, so setting pf_capex again
+	// retries a failed project number. An unchanged value returns no row since v0.14.0; a hook
+	// that writes to the issue turns that no-op into a change.
+	if matasMetadataHooked(key) && (err == nil || errors.Is(err, pgx.ErrNoRows)) {
+		if row, wrote, ok := h.matasMetadataHooks(r, issue, key, existing); ok && (err == nil || wrote) {
+			updated, err = row, nil
+		}
+	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			fallbackStarted := time.Now()
@@ -263,28 +271,6 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("SetIssueMetadataKey failed", append(logger.RequestAttrs(r), "error", err, "issue_id", issueID, "key", key)...)
 		writeError(w, http.StatusInternalServerError, "failed to set metadata key")
 		return
-	}
-	// The Matas hooks below work on the whole issue; the write returns only its metadata.
-	// TODO(upgrade-v0.14 D2): an unchanged value now returns early above, so setting the same
-	// pf_capex again no longer retries a failed project number.
-	if key == "pf_capex" || key == "pf_intake" || key == "dia_synced_spec" {
-		full, getErr := h.Queries.GetIssueInWorkspace(r.Context(), db.GetIssueInWorkspaceParams{ID: updated.ID, WorkspaceID: updated.WorkspaceID})
-		if getErr != nil {
-			slog.Warn("issue not read for the Matas metadata hooks", append(logger.RequestAttrs(r), "error", getErr, "issue_id", issueID)...)
-		} else {
-			// A Matas project gets its project number when its intake first has a Capex. The key is
-			// already written; a failed assignment is retried the next time pf_capex is set.
-			if key == "pf_capex" || key == "pf_intake" {
-				if numbered, _, err := h.matasAssignProjectNumber(r.Context(), full); err != nil {
-					slog.Warn("project number not assigned", append(logger.RequestAttrs(r), "error", err, "issue_id", issueID)...)
-				} else {
-					full = numbered
-				}
-			}
-			// A new diamond, applied by diamond-sync for the first time, gets a synergy check (MATA-347).
-			full = h.matasSynergyOnNewDiamond(r, full, key, existing)
-			updated = db.SetIssueMetadataKeyRow{ID: full.ID, WorkspaceID: full.WorkspaceID, Metadata: full.Metadata, Revision: full.Revision}
-		}
 	}
 	h.recordIssueMetadataMutation(r, "set", "changed", issueID, key, queryDuration)
 

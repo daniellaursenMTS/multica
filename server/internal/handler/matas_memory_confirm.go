@@ -399,7 +399,8 @@ func (h *Handler) ConfirmProjectDecision(w http.ResponseWriter, r *http.Request)
 	}
 	holder := matasHolderFor(post.Area, p.Meta)
 	if err := h.matasHolderUser(r.Context(), ws, &holder); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		slog.Warn("decision holder not resolved", append(logger.RequestAttrs(r), "error", err, "post", post.ID)...)
+		writeError(w, http.StatusInternalServerError, "could not read the workspace's members")
 		return
 	}
 	if holder.Reason != "" {
@@ -412,7 +413,8 @@ func (h *Handler) ConfirmProjectDecision(w http.ResponseWriter, r *http.Request)
 	}
 	confirms, err := h.matasMemConfirms(r.Context(), ws, project.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		slog.Warn("decision confirmations not read", append(logger.RequestAttrs(r), "error", err, "post", post.ID)...)
+		writeError(w, http.StatusInternalServerError, "could not read the confirmations")
 		return
 	}
 	if c, ok := confirms[lid]; ok && c.Rev == post.Rev {

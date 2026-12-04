@@ -145,6 +145,21 @@ func TestMatasProjectNumbers(t *testing.T) {
 	if code, m := set(unknownIntake, "pf_capex", `"cx-none"`); code != 200 || m["pf_capex"] != "cx-none" || m["pf_number"] != nil {
 		t.Fatalf("unknown Capex: %d %v", code, m)
 	}
+	// Setting the same Capex again retries the number, here once the register knows the Capex.
+	dbfx.Exec(t, `UPDATE issue SET metadata = jsonb_set(metadata, '{capex_catalog}', to_jsonb($2::text)) WHERE id = $1`, register,
+		`{"items":[{"id":"cx-sm","number":"1004","description":"Social Media","active":true},{"id":"cx-it","number":"1000","description":"Internal tools","active":true},{"id":"cx-none","number":"1045","description":"Late Capex","active":true}],"usd_dkk":6.9}`)
+	if code, m := set(unknownIntake, "pf_capex", `"cx-none"`); code != 200 || m["pf_number"] != "1045-1" {
+		t.Fatalf("unchanged Capex not retried: %d %v", code, m)
+	}
+	// An unchanged value with nothing to retry stays a no-op.
+	revision := func(issue string) (n int) {
+		dbfx.QueryRow(t, `SELECT revision FROM issue WHERE id = $1`, issue).Scan(&n)
+		return
+	}
+	before := revision(unknownIntake)
+	if code, m := set(unknownIntake, "pf_capex", `"cx-none"`); code != 200 || m["pf_number"] != "1045-1" || revision(unknownIntake) != before {
+		t.Fatalf("unchanged Capex with a number: %d %v, revision %d → %d", code, m, before, revision(unknownIntake))
+	}
 
 	// Only the server writes numbers and counters.
 	for _, tc := range [][2]string{{plainIntake, "pf_number"}, {register, "capex_number_last.1004"}} {

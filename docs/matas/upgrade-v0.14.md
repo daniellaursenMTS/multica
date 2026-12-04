@@ -421,7 +421,7 @@ Mens opgraderingen står på, kan der komme nye commits på `matas/diamonds`. Me
 | 2 | **Backend-tilpasning.** `SetIssueMetadataKeyRow`, `fillStatusCategory`/private projekter, `truncateRunes`, `IssueSubmission`, scheduleren, `next.config.ts`. `go test ./internal/...` og handler-tests mod testdatabase grønne. | 1 |
 | 3 | **Migrationer.** 90001/90002 som i afsnit 4, test for viewer-constraint efter alle migrationer, lint-testen grøn. | 0,5 |
 | 4 | **Læserrollen oven på guest og task-run-cap** (3.1): `roleRank`, fælles realtime-tjek, `multica_ask_project`-kørsler, MCP respekterer private projekter. | 1,5 |
-| 5 | **Navigation.** Intake, Team, Capex, Diamonds, Agenter → Overblik ind i rail/paneler; `spaces.ts`, søgning, ikoner, tests. | 1,5 |
+| 5 | **Navigation.** Først en skitse til Daniel (beslutning 3); derefter Intake, Team, Capex, Diamonds, Agents → Overview ind i rail/paneler; `spaces.ts`, søgning, ikoner, tests. | 1,5 |
 | 6 | **Øvrig frontend.** Projektsiden med vores faner, indbakkens filtre, issue-siden, sortering, members-fanen med viewer, locales. `tsc` og pakketests grønne. | 1,5 |
 | 7 | **Daemon og CLI.** MATA-287 oven på upstreams runtime-MCP, `issue get` med `documents[]`, dokumentation. | 0,5 |
 | 8 | **Generalprøve** (afsnit 5) med rapport. | 1 |
@@ -455,26 +455,36 @@ og 7; 1, 3 og 4 bør ligge hos Multica-udvikler.
 
 ---
 
-## Beslutninger til Daniel
+## Beslutninger (Daniel, 2026-12-04)
 
-1. **Mål:** `v0.14.0` (anbefalet) eller `origin/main` (37 commits mere, migrationer til 769)?
-2. **Merge** (anbefalet) **eller rebase?**
-3. **Navigation:** hvor skal vores sider bo i den nye rail? Forslag: Diamonds, Capex og Team i
-   Work-panelet (kun admins ser Capex og Team), Agenter → Overblik i Team-panelet, Intake som
-   genvej i Work. Bemærk at upstream har et rum, der hedder «Team» (agenter, squads,
-   medlemmer); vores Team-side bør omdøbes, fx «Personer».
-4. **Læserrollen:** behold `viewer` ved siden af upstreams `guest` (anbefalet). Og: når en læser
-   spørger via `multica_ask_project`, hvem står så bag kørslen? Forslag: agenten/en servicekonto
-   som ansvarlig, læseren kun som afsender i metadata.
-5. **`ACCESS_ALLOWED_EMAILS`:** slå til med Matas' domæner (fx `*@matasgroup.com`, `*@matas.dk`)?
-6. **Login:** bruger live-opsætningen en fast dev-kode? Efter opgraderingen virker den kun med
-   `APP_ENV=development`.
-7. **Run-logs:** begræns værktøjsdetaljer for GDPR Compliance Gate og andre agenter, der læser
-   persondata?
-8. **Nedetid:** et tidsrum på ca. en time med daemonen stoppet, og accept af at rollback samme
-   dag taber data skrevet efter opgraderingen.
-9. **Indbakkens hurtigfiltre:** behold vores, eller drop dem, hvis upstreams nye indbakke dækker
-   behovet?
-10. **Workspace Docs og `collab`:** tag Docs i brug nu (med live-redigering = `collab`-servicen)
-    eller vent, og behold projekt-dokumenterne som vedhæftninger indtil videre (anbefalet)?
-11. **Kadence:** merge hver anden uge, og hvem ejer den (agent via autopilot, review af dig)?
+1. **Mål:** `v0.14.0`, release-tagget, ikke `origin/main`.
+2. **Metode:** merge ind i en ny gren `matas/upgrade-v0.14`. `matas/diamonds` røres ikke, før
+   hele opgraderingen er godkendt. Hver delopgave afleveres på sin egen gren til review.
+3. **Navigation:** Daniel vil se en **skitse først**. Delopgave 5 starter med en skitse af railen
+   og panelerne med vores sider (Intake, Team, Capex, Diamonds, Agents → Overview), med
+   forslaget herunder som udgangspunkt, fx et screenshot af grenen med pladsholdere. Ingen
+   navigationskode, før Daniel har valgt.
+   Forslaget: Diamonds, Capex og Team i Work-panelet (kun admins ser Capex og Team), Agents →
+   Overview i Team-panelet, Intake som genvej i Work. Upstream har et rum, der hedder «Team»
+   (agenter, squads, medlemmer), så vores Team-side bør omdøbes, fx «Personer».
+4. **Læserrollen:** `viewer` beholdes ved siden af `guest`. Når en læser spørger via
+   `multica_ask_project`, står agenten eller en servicekonto som ansvarlig for kørslen; læseren
+   står kun som afsender i metadata, så kørslen ikke arver læserens rettigheder (3.1, punkt 2).
+5. **`ACCESS_ALLOWED_EMAILS`:** slås til med Matas' domæner. Generalprøvens rapport foreslår den
+   endelige liste, og Daniel bekræfter den før udrulning. Listen må ikke lukke daemonens eller
+   diamond-syncens adgang ude.
+6. **Login:** live bruger ingen fast dev-kode (`MULTICA_DEV_VERIFICATION_CODE` er tom,
+   `APP_ENV=production`; tjekket af Claude Code). Intet at gøre.
+7. **Run-logs:** værktøjsdetaljer begrænses (`tool_details_visibility = restricted`) for de
+   agenter, der læser persondata: GDPR Compliance Gate, Indbakke-radar, Svarskriver, Project
+   Knowledge Assistant og andre, der læser mails, mødenoter eller rå opdateringer. Listen
+   bekræftes i generalprøven.
+8. **Nedetid:** cirka en time uden for arbejdstid, efter en bestået generalprøve. Rollback samme
+   dag er gendannelse af backup og er accepteret.
+9. **Indbakke:** vores hurtigfiltre beholdes.
+10. **Docs:** projekt-dokumenterne beholdes som vedhæftninger. Workspace Docs og `collab` slås ikke
+    til nu; vi sammenligner efter opgraderingen.
+11. **Kadence:** fast merge af seneste upstream-release hver anden uge via en autopilot, der
+    opretter opgaven med konfliktlisten til Multica-udvikler. Claude Code reviewer, Daniel
+    godkender udrulningen. Autopiloten oprettes efter opgraderingen; delopgave 9 foreslår dens
+    opsætning.

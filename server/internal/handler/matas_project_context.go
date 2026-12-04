@@ -689,7 +689,7 @@ func (h *Handler) mcpProposeProjectContext(r *http.Request, raw json.RawMessage)
 		return h.mcpIssueReceipt(r, issue), nil
 	}
 	params := service.IssueCreateParams{
-		WorkspaceID: ws, Title: truncateRunes("Forslag til kontekst: "+name+" — "+p.Field, 200), Description: pgtype.Text{String: text, Valid: true},
+		WorkspaceID: ws, Title: matasTruncate("Forslag til kontekst: "+name+" — "+p.Field, 200), Description: pgtype.Text{String: text, Valid: true},
 		Status: "in_review", Priority: "medium", CreatorType: "member", CreatorID: creator, ProjectID: project.ID, AllowDuplicate: true,
 	}
 	if assignee.Valid {
@@ -703,7 +703,7 @@ func (h *Handler) mcpProposeProjectContext(r *http.Request, raw json.RawMessage)
 	field, _ := json.Marshal(p.Field)
 	rq, _ := json.Marshal(requestID)
 	for _, kv := range [][2]any{{"ctx_proposal_request_id", rq}, {"ctx_proposal", []byte("true")}, {"ctx_field", field}} {
-		if issue, err = h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: kv[0].(string), Value: kv[1].([]byte)}); err != nil {
+		if issue, err = matasSetIssueMetadataKey(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: kv[0].(string), Value: kv[1].([]byte)}); err != nil {
 			return nil, errors.New("the proposal was created but could not be marked; retry with the same request_id")
 		}
 	}

@@ -242,7 +242,7 @@ type matasSuggester struct {
 }
 
 func (s *matasSuggester) add(field, value, date, source string) {
-	value = truncateRunes(strings.Trim(strings.TrimSpace(value), "*"), matasSuggestMaxRunes)
+	value = matasTruncate(strings.Trim(strings.TrimSpace(value), "*"), matasSuggestMaxRunes)
 	if len([]rune(value)) < 8 {
 		return
 	}

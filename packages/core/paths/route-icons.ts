@@ -14,7 +14,7 @@
  * Icon values are *names*, not React components, so this module stays
  * React-free and safe inside `@multica/core`. The name → component registry
  * lives in `packages/views/layout/route-icon-components.tsx`; its
- * `Record<RouteIconName, LucideIcon>` type makes a missing component a compile
+ * `Record<RouteIconName, IconComponent>` type makes a missing component a compile
  * error.
  */
 
@@ -25,10 +25,11 @@ export type RouteIconName =
   | "CircleUser"
   | "ListTodo"
   | "FolderKanban"
-  | "UsersRound"
-  | "ChartPie"
+  | "UserRound"
+  | "Coins"
+  | "Layers"
   | "Zap"
-  | "Gem"
+  | "BriefcaseBusiness"
   | "Bot"
   | "Network"
   | "Users"
@@ -36,6 +37,7 @@ export type RouteIconName =
   | "Monitor"
   | "Server"
   | "BookOpenText"
+  | "Plug"
   | "Settings"
   | "File"
   | "FileText"
@@ -56,13 +58,16 @@ export type NavLabelKey =
   | "diamonds"
   | "team"
   | "capex"
+  | "views"
   | "autopilots"
   | "agents"
   | "agent_overview"
   | "squads"
   | "usage"
   | "runtimes"
+  | "docs"
   | "skills"
+  | "apps"
   | "settings";
 
 /** Stable identifier for each workspace navigation page. */
@@ -75,13 +80,16 @@ export type WorkspacePageKey =
   | "diamonds"
   | "team"
   | "capex"
+  | "views"
   | "autopilots"
   | "agents"
   | "agentOverview"
   | "squads"
   | "usage"
   | "runtimes"
+  | "docs"
   | "skills"
+  | "apps"
   | "settings";
 
 export interface WorkspacePage {
@@ -103,16 +111,19 @@ export const WORKSPACE_PAGES: Record<WorkspacePageKey, WorkspacePage> = {
   myIssues: { segment: "my-issues", icon: "CircleUser", navKey: "my_issues" },
   issues: { segment: "issues", icon: "ListTodo", navKey: "issues" },
   projects: { segment: "projects", icon: "FolderKanban", navKey: "projects" },
-  diamonds: { segment: "diamonds", icon: "Gem", navKey: "diamonds" },
-  team: { segment: "team", icon: "UsersRound", navKey: "team" },
-  capex: { segment: "capex", icon: "ChartPie", navKey: "capex" },
+  diamonds: { segment: "diamonds", icon: "BriefcaseBusiness", navKey: "diamonds" },
+  team: { segment: "team", icon: "UserRound", navKey: "team" },
+  capex: { segment: "capex", icon: "Coins", navKey: "capex" },
+  views: { segment: "views", icon: "Layers", navKey: "views" },
   autopilots: { segment: "autopilots", icon: "Zap", navKey: "autopilots" },
   agents: { segment: "agents", icon: "Bot", navKey: "agents" },
   agentOverview: { segment: "agent-overview", icon: "Network", navKey: "agent_overview" },
   squads: { segment: "squads", icon: "Users", navKey: "squads" },
   usage: { segment: "usage", icon: "BarChart3", navKey: "usage" },
   runtimes: { segment: "runtimes", icon: "Monitor", navKey: "runtimes" },
+  docs: { segment: "docs", icon: "FileText", navKey: "docs" },
   skills: { segment: "skills", icon: "BookOpenText", navKey: "skills" },
+  apps: { segment: "apps", icon: "Plug", navKey: "apps" },
   settings: { segment: "settings", icon: "Settings", navKey: "settings" },
 };
 

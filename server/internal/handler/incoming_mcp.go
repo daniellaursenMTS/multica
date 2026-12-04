@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/projectaccess"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -289,7 +290,8 @@ func (h *Handler) mcpSubmitIssue(r *http.Request, raw json.RawMessage) (any, err
 	}, service.IssueCreateOpts{Platform: "mcp", AssignedAgentRunFireAt: time.Now(),
 		BroadcastPayload: func(issue db.Issue, atts []db.Attachment, labels []db.IssueLabel) map[string]any {
 			payload := issueToResponse(issue, h.getIssuePrefix(r.Context(), issue.WorkspaceID))
-			h.fillStatusCategory(r.Context(), issue.WorkspaceID, &payload)
+			// TODO(upgrade-v0.14 D2): pass the caller's hidden projects instead of none.
+			h.fillStatusCategory(r.Context(), issue.WorkspaceID, projectaccess.Hidden{}, &payload)
 			payload.Attachments = []AttachmentResponse{}
 			labelResponses := labelsToResponse(labels)
 			payload.Labels = &labelResponses

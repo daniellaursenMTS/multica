@@ -188,10 +188,10 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 	// Goals: never derived. The question carries what the owners wrote about the project elsewhere.
 	hints := []string{}
 	if s := strings.TrimSpace(project.Description.String); s != "" {
-		hints = append(hints, "Projektbeskrivelsen i Multica: "+truncateRunes(s, 300))
+		hints = append(hints, "Projektbeskrivelsen i Multica: "+matasTruncate(s, 300))
 	}
 	if s := strings.TrimSpace(metaString(m, "pf_success_metrics")); s != "" {
-		hints = append(hints, "Succeskriterier fra intake: "+truncateRunes(s, 300))
+		hints = append(hints, "Succeskriterier fra intake: "+matasTruncate(s, 300))
 	}
 	if suggested("goals") {
 		d.empty = append(d.empty, matasDraftEmpty{"goals", "Mål skrives af ejerne; se forslagene (suggestions), som ejeren bekræfter eller afviser. Mål er det eneste felt, der er krævet."})
@@ -263,7 +263,7 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 				if l := strings.TrimSpace(res.Label.String); l != "" {
 					name = l
 				}
-				addSource(matasSource{Type: "repo", Name: truncateRunes(name, 120), URL: link}, "Multica: projektets ressourcer (repo)")
+				addSource(matasSource{Type: "repo", Name: matasTruncate(name, 120), URL: link}, "Multica: projektets ressourcer (repo)")
 			}
 		case "local_directory":
 			local++
@@ -318,7 +318,7 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 			if len(d.ctx.WatchFor) >= 8 {
 				break
 			}
-			text := truncateRunes(p.Text, 200)
+			text := matasTruncate(p.Text, 200)
 			if matasInPortfolio(portfolio, "watch_for", text) {
 				d.leftOut = append(d.leftOut, matasDraftSource{"watch_for", text, "står allerede i porteføljekonteksten"})
 				continue
@@ -592,7 +592,7 @@ func (h *Handler) matasContextIssue(r *http.Request, ws, member pgtype.UUID, ref
 			if err != nil {
 				return db.Issue{}, nil, errors.New("could not create the portfolio context's issue")
 			}
-			issue, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: result.Issue.ID, WorkspaceID: ws, Key: matasPortfolioContextMark, Value: []byte("true")})
+			issue, err := matasSetIssueMetadataKey(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: result.Issue.ID, WorkspaceID: ws, Key: matasPortfolioContextMark, Value: []byte("true")})
 			if err != nil {
 				return db.Issue{}, nil, errors.New("could not mark the portfolio context's issue")
 			}

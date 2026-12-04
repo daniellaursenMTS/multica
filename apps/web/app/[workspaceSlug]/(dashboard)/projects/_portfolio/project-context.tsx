@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAuthStore } from "@multica/core/auth";
 import { api } from "@multica/core/api";
 import type { Issue, IssueMetadata } from "@multica/core/types";
-import { useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
 import { memberListOptions } from "@multica/core/workspace/queries";
 import { AppLink } from "@multica/views/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -472,7 +472,7 @@ function Proposals({ projectId }: { projectId: string }) {
     <section className="flex flex-col gap-1.5 rounded-md border px-3 py-2" aria-labelledby="ctx-proposals">
       <h3 id="ctx-proposals" className="text-sm font-medium">Forslag fra agenter ({open.length})</h3>
       <ul className="text-sm">
-        {open.map((i) => <li key={i.id}><AppLink href={p.issueDetail(i.id)} className="underline underline-offset-4">{i.identifier}</AppLink> {i.title}</li>)}
+        {open.map((i) => <li key={i.id}><AppLink href={p.issueDetail(issueRouteRef(i))} className="underline underline-offset-4">{i.identifier}</AppLink> {i.title}</li>)}
       </ul>
       <p className="text-xs text-muted-foreground">Agenter retter ikke konteksten selv. Er du enig i et forslag, så ret konteksten her og luk opgaven.</p>
     </section>

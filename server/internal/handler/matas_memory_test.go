@@ -80,9 +80,9 @@ func TestMatasBuildDecisionLog(t *testing.T) {
 func TestMatasMemoryReadable(t *testing.T) {
 	spec := `{"roles":{"po":{"person":"Petra","email":"Petra@Matas.dk"},"bo":{"person":"Bent"}},"project_lead":{"person":"Lis","email":"lis@matas.dk"}}`
 	meta := func(kv ...string) map[string]json.RawMessage {
-		m := map[string]json.RawMessage{"dia_spec": json.RawMessage(mustJSON(spec))}
+		m := map[string]json.RawMessage{"dia_spec": json.RawMessage(matasMustJSON(spec))}
 		for i := 0; i+1 < len(kv); i += 2 {
-			m[kv[i]] = json.RawMessage(mustJSON(kv[i+1]))
+			m[kv[i]] = json.RawMessage(matasMustJSON(kv[i+1]))
 		}
 		return m
 	}
@@ -106,7 +106,7 @@ func TestMatasMemoryReadable(t *testing.T) {
 		{"outsider, summary only", meta("kh_share", summary, "kh_synced", summary), "otto@matas.dk", "member", false},
 		{"viewer named in the diamond reads only what is shared", meta(), "petra@matas.dk", "viewer", false},
 		{"viewer, whole project shared", meta("kh_share", full, "kh_synced", full), "vera@matas.dk", "viewer", true},
-		{"archived diamond", map[string]json.RawMessage{"dia_spec": json.RawMessage(mustJSON(`{"archived":true,"roles":{"po":{"person":"Petra","email":"petra@matas.dk"}}}`))}, "petra@matas.dk", "member", false},
+		{"archived diamond", map[string]json.RawMessage{"dia_spec": json.RawMessage(matasMustJSON(`{"archived":true,"roles":{"po":{"person":"Petra","email":"petra@matas.dk"}}}`))}, "petra@matas.dk", "member", false},
 	} {
 		if got := matasMemoryReadable(tc.m, tc.email, tc.role); got != tc.want {
 			t.Errorf("%s: %v", tc.name, got)
@@ -117,7 +117,7 @@ func TestMatasMemoryReadable(t *testing.T) {
 	}
 }
 
-func mustJSON(s string) string {
+func matasMustJSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }

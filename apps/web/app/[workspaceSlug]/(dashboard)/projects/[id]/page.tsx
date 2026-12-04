@@ -10,6 +10,8 @@ import { ContextTab, contextAge, parseContext } from "../_portfolio/project-cont
 import { DecisionsTab } from "../_portfolio/decision-log";
 
 type View = "overview" | "kanban" | "diamond" | "context" | "decisions";
+// TODO(upgrade-v0.14 D6): upstream's useIssueViewUrlSync (saved issue views) now owns
+// `?view=` on this route; our tab parameter has to move before the Kanban tab can use it.
 
 // A project page: Oversigt (data, tasks, history), Kanban (Multica's own project view), Diamant,
 // Kontekst (the project context agents read) and Beslutninger (the decision log from the project's

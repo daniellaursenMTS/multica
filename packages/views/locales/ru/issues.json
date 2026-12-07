@@ -325,6 +325,7 @@
     "sort_due_date": "Срок выполнения",
     "sort_created": "Дата создания",
     "sort_updated": "Дата обновления",
+    "sort_last_activity": "Последняя активность",
     "sort_title": "Заголовок",
     "card_priority": "Приоритет",
     "card_description": "Описание",

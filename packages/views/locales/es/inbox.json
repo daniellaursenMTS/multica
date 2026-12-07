@@ -10,6 +10,7 @@
   },
   "filters": {
     "tooltip": "Filtrar bandeja",
+    "quick_filters": "Filtros rápidos de estado",
     "active_count_one": "{{count}} filtro activo",
     "active_count_other": "{{count}} filtros activos",
     "status": "Estado",

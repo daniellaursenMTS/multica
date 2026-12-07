@@ -1607,6 +1607,10 @@
       "guest": {
         "label": "訪客",
         "description": "只能查看和評論分享給他的專案，不能執行智慧體。"
+      },
+      "viewer": {
+        "label": "讀者",
+        "description": "透過入口網站與 MCP 閱讀共享的專案知識；無法存取 Multica 本身"
       }
     },
     "share_links_create_title": "建立分享連結",

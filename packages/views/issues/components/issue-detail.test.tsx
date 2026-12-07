@@ -1294,30 +1294,33 @@ describe("IssueDetail (shared)", () => {
     expect(description).toHaveAttribute("data-flush-on-unmount", "true");
   });
 
-  it("shows a standalone issue document after attachments reload", async () => {
-    mockApiObj.listAttachments.mockResolvedValueOnce([
-      {
-        id: "attachment-1",
-        workspace_id: "ws-1",
-        issue_id: "issue-1",
-        comment_id: null,
-        chat_session_id: null,
-        chat_message_id: null,
-        uploader_type: "member",
-        uploader_id: "user-1",
-        filename: "budget.xlsx",
-        url: "https://storage.example/budget.xlsx",
-        download_url: "/api/attachments/attachment-1/download",
-        markdown_url: "/api/attachments/attachment-1/download",
-        content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        size_bytes: 42,
-        created_at: "2026-11-04T00:00:00Z",
-      },
-    ]);
+  // Matas (dc61a6d50): project documents uploaded to an issue show as cards under the
+  // description. Upstream's editor mock renders an attachment as `attachment.filename`, and
+  // AttachmentList hands it a record ({ kind, attachment }), so the card is found by its test id.
+  describe("standalone issue documents", () => {
+    const budget = {
+      id: "attachment-1",
+      workspace_id: "ws-1",
+      issue_id: "issue-1",
+      comment_id: null,
+      chat_session_id: null,
+      chat_message_id: null,
+      uploader_type: "member",
+      uploader_id: "user-1",
+      filename: "budget.xlsx",
+      url: "https://storage.example/budget.xlsx",
+      download_url: "/api/attachments/attachment-1/download",
+      markdown_url: "/api/attachments/attachment-1/download",
+      content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      size_bytes: 42,
+      created_at: "2026-11-04T00:00:00Z",
+    };
 
-    renderIssueDetail();
-
-    expect(await screen.findByRole("button", { name: "budget.xlsx" })).toBeInTheDocument();
+    it("shows a document after attachments reload", async () => {
+      mockApiObj.listAttachments.mockResolvedValueOnce([budget]);
+      renderIssueDetail();
+      expect(await screen.findByTestId("comment-attachment")).toBeInTheDocument();
+    });
   });
 
   it("remounts the eager description on issue switch without carrying stale content", async () => {

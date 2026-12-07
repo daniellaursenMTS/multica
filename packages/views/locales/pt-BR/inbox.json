@@ -10,6 +10,7 @@
   },
   "filters": {
     "tooltip": "Filtrar caixa de entrada",
+    "quick_filters": "Filtros rápidos de status",
     "active_count_one": "{{count}} filtro ativo",
     "active_count_other": "{{count}} filtros ativos",
     "status": "Status",

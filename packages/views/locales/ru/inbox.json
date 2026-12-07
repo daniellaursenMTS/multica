@@ -10,6 +10,7 @@
   },
   "filters": {
     "tooltip": "Фильтр входящих",
+    "quick_filters": "Быстрые фильтры по статусу",
     "active_count_one": "{{count}} активный фильтр",
     "active_count_other": "{{count}} активных фильтра",
     "status": "Статус",

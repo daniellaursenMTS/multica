@@ -59,6 +59,7 @@ import {
 import { useTypeLabels } from "../../inbox/components/inbox-detail-label";
 import { InboxActorAvatar, InboxActorLine } from "../../inbox/components/inbox-actor";
 import { InboxFilterMenu } from "../../inbox/components/inbox-filter-menu";
+import { InboxQuickFilters } from "../../inbox/components/inbox-quick-filters";
 import { InboxSnoozeMenu } from "../../inbox/components/inbox-snooze-menu";
 import { useInboxSnooze } from "../../inbox/components/use-inbox-snooze";
 import { useFilteredInboxRows } from "../../inbox/components/use-filtered-inbox-rows";
@@ -464,6 +465,17 @@ export function InboxSection({
         </div>
       }
     >
+      {/* Matas (MATA-229): on desktop the list is this section, so the one-click status
+          filters sit here as well as above the compact Inbox page's list. */}
+      {tab !== "snoozed" && (
+        <InboxQuickFilters
+          wsId={wsId}
+          items={tab === "archived" ? archived.items : list.notifications}
+          priorityFilterSupport={tab === "archived" ? "supported" : list.priorityFilterSupport}
+          className="border-b-0 px-1 pb-1 pt-0"
+          clearable={false}
+        />
+      )}
       <InboxTabBody tab={tab} loading={tabLoading}>
         <InboxContextMenuProvider view={contextView} actions={contextMenuActions}>
         {tab === "snoozed" ? (

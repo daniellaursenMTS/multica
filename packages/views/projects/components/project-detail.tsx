@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useCallback, useRef, useEffect } from "react";
+import { useMemo, useState, useCallback, useRef, useEffect, type ReactNode } from "react";
 import { useRegisterCommandBarContext } from "../../search/register-context";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
 import { Archive, ArchiveRestore, BellOff, BellRing, FileQuestion, Link2, PanelRight, Pencil, Pin, PinOff, Trash2, Type } from "@multica/ui/icons";
@@ -29,7 +29,7 @@ import { ProjectPropertiesPanel } from "./project-properties";
 import { ProjectActivityPage } from "./project-activity";
 import { getIssueSurfaceViewStore, useIssuesScopeStore } from "@multica/core/issues/stores";
 import { issueScopeKey } from "@multica/core/issues/surface/scope";
-import { ProjectOverviewBody, ProjectOverviewHeader, ProjectTabs } from "./project-overview";
+import { ProjectOverviewBody, ProjectOverviewHeader, ProjectTabs, type ProjectExtraTab } from "./project-overview";
 import {
   defaultProjectTab,
   isProjectTab,
@@ -227,7 +227,20 @@ export function ProjectDetailSkeleton({
 
 // ProjectDetail
 
-export function ProjectDetail({ projectId }: { projectId: string }) {
+export function ProjectDetail({
+  projectId,
+  extraTabs = [],
+  defaultTab,
+  badge,
+}: {
+  projectId: string;
+  /** Tabs after Overview / Issues / Activity, addressed by `?tab=<value>` like those (Matas). */
+  extraTabs?: ProjectExtraTab[];
+  /** The tab to open when the URL names none, instead of the remembered one (Matas). */
+  defaultTab?: string;
+  /** Shown beside the project name in the header (Matas: project number, diamond). */
+  badge?: ReactNode;
+}) {
   const { t } = useT("projects");
   const wsId = useWorkspaceId();
   const wsPaths = useWorkspacePaths();
@@ -304,15 +317,20 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   const tabParam = router.searchParams.get("tab");
   const rememberedTab = useProjectTabStore((s) => s.lastTab[projectId]);
   const rememberTab = useProjectTabStore((s) => s.remember);
-  const tab: ProjectTab = isProjectTab(tabParam)
+  const hasTab = (value: string | null | undefined): value is string =>
+    isProjectTab(value) || extraTabs.some((extra) => extra.value === value);
+  const tab: ProjectTab | string = hasTab(tabParam)
     ? tabParam
-    : defaultProjectTab(rememberedTab, project?.issue_count ?? 0);
+    : hasTab(defaultTab)
+      ? defaultTab
+      : defaultProjectTab(rememberedTab, project?.issue_count ?? 0);
+  const extraTab = extraTabs.find((extra) => extra.value === tab);
   useEffect(() => {
     if (isProjectTab(tabParam)) rememberTab(projectId, tabParam);
   }, [projectId, tabParam, rememberTab]);
   const handleTabChange = useCallback(
-    (next: ProjectTab) => {
-      rememberTab(projectId, next);
+    (next: ProjectTab | string) => {
+      if (isProjectTab(next)) rememberTab(projectId, next);
       const params = new URLSearchParams(router.searchParams);
       params.set("tab", next);
       router.replace(`${router.pathname}?${params.toString()}`);
@@ -460,6 +478,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   }
 
   const archived = !!project.archived_at;
+  const headerBadge = archived || badge ? <>{badge}{archived && <ArchivedProjectTag />}</> : undefined;
 
   const sidebarContent = (
     <div className="space-y-5">
@@ -588,7 +607,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   );
 
   const projectTabs = (
-    <ProjectTabs tab={tab} onTabChange={handleTabChange} issueCount={project.issue_count} />
+    <ProjectTabs tab={tab} onTabChange={handleTabChange} issueCount={project.issue_count} extraTabs={extraTabs} />
   );
 
   return (
@@ -609,7 +628,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                 project={project}
                 tabs={projectTabs}
                 menu={projectMenu}
-                badge={archived ? <ArchivedProjectTag /> : undefined}
+                badge={headerBadge}
                 trailing={sidebarToggle}
               />
               {archived && (
@@ -617,7 +636,9 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   <ArchivedProjectNotice project={project} readOnly={guest} />
                 </div>
               )}
-              {tab === "overview" ? (
+              {extraTab ? (
+                <div className="min-h-0 flex-1 overflow-y-auto">{extraTab.content}</div>
+              ) : tab === "overview" ? (
                 <ProjectOverviewBody project={project} onUpdate={handleUpdateField} readOnly={guest} />
               ) : (
                 <ProjectActivityPage projectId={project.id} />
@@ -633,7 +654,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   <IssueViewHeader
                     controller={controller}
                     base={{ kind: "project", project }}
-                    baseBadge={archived ? <ArchivedProjectTag /> : undefined}
+                    baseBadge={headerBadge}
                     hideCreate={archived}
                     afterTitle={projectTabs}
                     baseMenu={projectMenu}

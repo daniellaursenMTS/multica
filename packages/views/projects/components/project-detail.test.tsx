@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -219,15 +219,18 @@ vi.mock("../../issues/surface/issue-surface", () => ({
 vi.mock("../../issue-views/view-header", () => ({
   IssueViewHeader: ({
     baseMenu,
+    baseBadge,
     afterTitle,
     trailing,
   }: {
     baseMenu?: React.ReactNode;
+    baseBadge?: React.ReactNode;
     afterTitle?: React.ReactNode;
     trailing?: React.ReactNode;
   }) => (
     <header data-testid="issue-view-header">
       {baseMenu}
+      {baseBadge}
       {afterTitle}
       {trailing}
     </header>
@@ -282,7 +285,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function renderProjectDetail(search = "") {
+function renderProjectDetail(search = "", props: Omit<ComponentProps<typeof ProjectDetail>, "projectId"> = {}) {
   qc.setQueryData(["members"], [{ user_id: "user-1", name: "User One", role: mocks.role }]);
   const adapter: NavigationAdapter = {
     push: mocks.push,
@@ -297,7 +300,7 @@ function renderProjectDetail(search = "") {
   return renderWithI18n(
     <QueryClientProvider client={qc}>
       <NavigationProvider value={adapter}>
-        <ProjectDetail projectId={PROJECT.id} />
+        <ProjectDetail projectId={PROJECT.id} {...props} />
       </NavigationProvider>
     </QueryClientProvider>,
   );
@@ -420,6 +423,54 @@ describe("ProjectDetail tabs", () => {
     qc.setQueryData(projectKeys.detail("workspace-1", PROJECT.id), { ...PROJECT, issue_count: 0, done_count: 0 });
     renderProjectDetail();
     expect(screen.queryByTestId("issue-view-header")).not.toBeInTheDocument();
+  });
+});
+
+// Matas: the portfolio tabs (Oversigt, Diamant, Kontekst, Beslutninger) sit beside upstream's.
+describe("ProjectDetail extra tabs", () => {
+  const extraTabs = [
+    { value: "portfolio", label: "Oversigt", content: <p>portfolio body</p> },
+    { value: "diamond", label: "Diamant", content: <p>diamond body</p> },
+  ];
+
+  it("lists the extra tabs after upstream's and shows the one the URL names", () => {
+    renderProjectDetail("tab=diamond", { extraTabs });
+    const names = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(names).toEqual(["Overview", "Issues3", "Activity", "Oversigt", "Diamant"]);
+    expect(screen.getByRole("tab", { name: "Diamant" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("diamond body")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Description" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("complementary")).getByTestId("project-properties")).toBeInTheDocument();
+  });
+
+  it("opens on the default tab over the remembered one, and an explicit tab still wins", () => {
+    useProjectTabStore.setState({ lastTab: { "project-1": "issues" } });
+    const { unmount } = renderProjectDetail("", { extraTabs, defaultTab: "portfolio" });
+    expect(screen.getByText("portfolio body")).toBeInTheDocument();
+    unmount();
+
+    renderProjectDetail("tab=activity", { extraTabs, defaultTab: "portfolio" });
+    expect(screen.getByTestId("project-activity-page")).toBeInTheDocument();
+  });
+
+  it("falls back to upstream's tab when the default is not among the tabs", () => {
+    renderProjectDetail("tab=decisions", { extraTabs, defaultTab: "context" });
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("switches to an extra tab through ?tab= without remembering it", async () => {
+    renderProjectDetail("", { extraTabs });
+    await userEvent.click(screen.getByRole("tab", { name: "Diamant" }));
+    expect(mocks.replace).toHaveBeenCalledWith("/test-workspace/projects/project-1?tab=diamond");
+    expect(useProjectTabStore.getState().lastTab["project-1"]).toBeUndefined();
+  });
+
+  it("shows the badge beside the name on every tab", () => {
+    const { unmount } = renderProjectDetail("", { badge: <span>1004-2</span> });
+    expect(screen.getByText("1004-2")).toBeInTheDocument();
+    unmount();
+    renderProjectDetail("tab=issues", { badge: <span>1004-2</span> });
+    expect(screen.getByText("1004-2")).toBeInTheDocument();
   });
 });
 

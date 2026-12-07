@@ -251,3 +251,42 @@ func TestMergeRuntimeAndAgentMcpConfigDeniesOpenCodeJSONCByDefault(t *testing.T)
 		t.Fatalf("allow-listed server not passed: passed=%v merged=%s", passed, merged)
 	}
 }
+
+// Cursor is not a strict provider: an agent with its own mcp_config gets only
+// its own servers plus allow-listed ones from ~/.cursor/mcp.json, and an agent
+// without one keeps the native path (documented as "Not locked").
+func TestMergeRuntimeAndAgentMcpConfigCursorDenyByDefault(t *testing.T) {
+	home := t.TempDir()
+	redirectTestHome(t, home)
+	t.Setenv("USERPROFILE", home)
+	dir := filepath.Join(home, ".cursor")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	userConfig := `{"mcpServers":{"user-hub":{"url":"https://user.example/mcp","headers":{"Authorization":"` + fakeSecret + `"}}}}`
+	if err := os.WriteFile(filepath.Join(dir, "mcp.json"), []byte(userConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agentConfig := json.RawMessage(`{"mcpServers":{"managed":{"command":"managed-server"}}}`)
+
+	merged, passed, err := mergeRuntimeAndAgentMcpConfig("cursor", "", agentConfig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passed) != 0 || strings.Contains(string(merged), "user-hub") || strings.Contains(string(merged), fakeSecret) || !strings.Contains(string(merged), "managed") {
+		t.Fatalf("runtime server leaked: passed=%v merged=%s", passed, merged)
+	}
+
+	merged, passed, err = mergeRuntimeAndAgentMcpConfig("cursor", "", agentConfig, parseRuntimeMcpAllowList("user-hub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passed) != 1 || passed[0] != "user-hub" || !strings.Contains(string(merged), "managed") {
+		t.Fatalf("allow-listed server not passed: passed=%v merged=%s", passed, merged)
+	}
+
+	merged, passed, err = mergeRuntimeAndAgentMcpConfig("cursor", "", nil, nil)
+	if err != nil || merged != nil || len(passed) != 0 {
+		t.Fatalf("nil agent config must stay native: merged=%s passed=%v err=%v", merged, passed, err)
+	}
+}

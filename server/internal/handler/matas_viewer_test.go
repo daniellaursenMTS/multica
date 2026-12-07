@@ -220,3 +220,122 @@ func TestMatasViewerWorkspaceIsNarrowed(t *testing.T) {
 		t.Errorf("owner lost the context: %v", one.Context)
 	}
 }
+
+// A run answering a reader's question (MATA-445) sees no private project the reader cannot see,
+// although the agent's owner, whom the run is accountable to, is a member of it. The same run
+// without a reader sees it, and so does the run of a reader who is a member; a sender that cannot
+// be resolved hides every private project.
+func TestMatasReaderQuestionRunSeesOnlyTheReadersProjects(t *testing.T) {
+	f := newMemoryFixture(t)
+	tag := f.tag
+	reader := dbfx.User(t, "Vera", "run-viewer-"+tag+"@matas.test")
+	dbfx.Member(t, testWorkspaceID, reader, "viewer")
+
+	full := `{"mode":"full","at":"2026-11-20"}`
+	shared := map[string]any{"kh_share": full, "kh_synced": full}
+	number := "PR" + tag + "-1"
+	posts := []matasMemoryPost{{ID: number + "/B-001", Type: "decision", Text: "Hemmelig beslutning om Lyngby " + tag + ".", SaidAt: "2026-11-20", Source: "MATA-9", Status: "decision"}}
+	project := f.project("Privat"+tag, number, map[string]any{"po": map[string]any{"person": "Ida"}}, posts, shared)
+	secret := dbfx.Issue(t, "Lyngby-flytning "+tag, testutil.Cols{"project_id": project, "number": f.number()})
+	dbfx.Comment(t, secret, "Hemmelig kommentar "+tag)
+	dbfx.Exec(t, `UPDATE project SET visibility = 'private' WHERE id = $1`, project)
+	// The agent's owner (the test user) is a member of the project; the reader is not.
+	dbfx.Exec(t, `INSERT INTO project_member (workspace_id, project_id, user_id) VALUES ($1, $2, $3)`, testWorkspaceID, project, testUserID)
+	dbfx.Cleanup(t, `DELETE FROM project_member WHERE project_id = $1`, project)
+
+	// The question as multica_ask_project leaves it: created by the agent, accountable to its owner.
+	agent := dbfx.Agent(t, "Knowledge Hub "+tag, testRuntimeID)
+	question := dbfx.Issue(t, "Spørgsmål: "+tag, testutil.Cols{"creator_type": "agent", "creator_id": agent,
+		"assignee_type": "agent", "assignee_id": agent, "number": f.number(), "metadata": `{"` + matasAskedByKey + `": "` + reader + `"}`})
+	task := dbfx.Task(t, agent, testutil.Cols{"runtime_id": testRuntimeID, "issue_id": question, "status": "running", "accountable_user_id": testUserID})
+	owner := util.MustParseUUID(testUserID)
+
+	// The run reaches the MCP tools in-process (the endpoint itself takes only personal tokens) and
+	// the REST routes with its task token.
+	mcp := func(tool string, args map[string]any) (map[string]any, bool) {
+		t.Helper()
+		req := testutil.WithHeaders(testutil.JSONRequest("POST", "/api/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+			"params": map[string]any{"name": tool, "arguments": args}}), "Authorization", "Bearer mul_test", "X-User-ID", testUserID,
+			"X-Workspace-ID", testWorkspaceID, "X-Agent-ID", agent, "X-Task-ID", task)
+		var response struct {
+			Result map[string]any `json:"result"`
+		}
+		testutil.Call(t, testHandler.IncomingMCP, req).Want(200).JSON(&response)
+		if response.Result["isError"] == true {
+			return nil, false
+		}
+		return response.Result["structuredContent"].(map[string]any), true
+	}
+	asRun := func(req *http.Request) *http.Request {
+		req.Header.Set("X-Actor-Source", "task_token")
+		req.Header.Set("X-Agent-ID", agent)
+		req.Header.Set("X-Task-ID", task)
+		return req.WithContext(middleware.WithTaskRun(req.Context(), middleware.NewTaskRun(owner, owner, pgtype.UUID{}, owner)))
+	}
+	rest := func(handler http.HandlerFunc, path, id string) *httptest.ResponseRecorder {
+		req := asRun(newRequest("GET", path, nil))
+		if id != "" {
+			req = withURLParam(req, "id", id)
+		}
+		w := httptest.NewRecorder()
+		handler(w, req)
+		return w
+	}
+	mentions := func(v any) bool {
+		raw, _ := json.Marshal(v)
+		s := string(raw)
+		return strings.Contains(s, project) || strings.Contains(s, number) || strings.Contains(s, "Hemmelig") || strings.Contains(s, "Lyngby-flytning")
+	}
+	// sees reports, per tool and route, whether the run sees the private project.
+	sees := func() map[string]bool {
+		t.Helper()
+		out := map[string]bool{}
+		list, _ := mcp("multica_list_projects", map[string]any{})
+		out["multica_list_projects"] = mentions(list)
+		for _, tool := range []string{"multica_project_context", "multica_project_summary", "multica_decision_log", "multica_draft_project_context"} {
+			_, out[tool] = mcp(tool, map[string]any{"project_id": number})
+		}
+		search, _ := mcp("multica_search_memory", map[string]any{"query": "Lyngby " + tag})
+		out["multica_search_memory"] = mentions(search)
+		synergy, _ := mcp("multica_synergy_check", map[string]any{"idea": "Flytning til Lyngby " + tag})
+		out["multica_synergy_check"] = mentions(synergy)
+
+		out["GET /api/projects"] = mentions(rest(testHandler.ListProjects, "/api/projects", "").Body.String())
+		out["GET /api/projects/{id}"] = rest(testHandler.GetProject, "/api/projects/"+project, project).Code == http.StatusOK
+		out["GET /api/issues?project_id"] = mentions(rest(testHandler.ListIssues, "/api/issues?project_id="+project, "").Body.String())
+		out["GET /api/issues/{id}"] = rest(testHandler.GetIssue, "/api/issues/"+secret, secret).Code == http.StatusOK
+		out["GET /api/issues/{id}/comments"] = mentions(rest(testHandler.ListComments, "/api/issues/"+secret+"/comments", secret).Body.String())
+		return out
+	}
+	expect := func(when string, want bool) {
+		t.Helper()
+		for what, got := range sees() {
+			if got != want {
+				t.Errorf("%s: %s sees the private project: %v, want %v", when, what, got, want)
+			}
+		}
+	}
+
+	expect("asked by a reader outside the project", false)
+
+	// The run can still answer the reader.
+	req := withURLParams(asRun(newRequest("POST", "/api/issues/"+question+"/comments", map[string]any{"content": "Svaret " + tag})), "id", question)
+	w := httptest.NewRecorder()
+	middleware.RequireWorkspaceMember(testHandler.Queries)(http.HandlerFunc(testHandler.CreateComment)).ServeHTTP(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("the run could not post its answer: %d %s", w.Code, w.Body.String())
+	}
+
+	dbfx.Exec(t, `UPDATE issue SET metadata = metadata - $2::text WHERE id = $1`, question, matasAskedByKey)
+	expect("the same run without a reader", true)
+
+	dbfx.Exec(t, `UPDATE issue SET metadata = jsonb_set(metadata, ARRAY[$2::text], to_jsonb($3::text)) WHERE id = $1`, question, matasAskedByKey, reader)
+	dbfx.Exec(t, `INSERT INTO project_member (workspace_id, project_id, user_id) VALUES ($1, $2, $3)`, testWorkspaceID, project, reader)
+	expect("asked by a reader in the project", true)
+
+	// Fail closed: a reader no longer in the workspace, or a sender that is not a user id.
+	dbfx.Exec(t, `DELETE FROM member WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, reader)
+	expect("asked by a removed reader", false)
+	dbfx.Exec(t, `UPDATE issue SET metadata = jsonb_set(metadata, ARRAY[$2::text], '"not-a-user"') WHERE id = $1`, question, matasAskedByKey)
+	expect("asked by an unreadable sender", false)
+}

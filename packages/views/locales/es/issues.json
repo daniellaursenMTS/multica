@@ -299,6 +299,7 @@
     "sort_due_date": "Fecha de entrega",
     "sort_created": "Fecha de creación",
     "sort_updated": "Fecha de actualización",
+    "sort_last_activity": "Última actividad",
     "sort_title": "Título",
     "card_priority": "Prioridad",
     "card_description": "Descripción",

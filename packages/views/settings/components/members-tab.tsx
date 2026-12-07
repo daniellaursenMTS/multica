@@ -1251,7 +1251,11 @@ export function MembersTab() {
     { value: "720", label: t(($) => $.members.expiry_30d) },
     { value: "0", label: t(($) => $.members.expiry_never) },
   ];
-  const inviteRoles: MemberRole[] = guestsEnabled ? ["member", "admin", "guest"] : ["member", "admin"];
+  // A reader (viewer, MATA-286) is Matas' own role: no project access to pick and no feature
+  // flag, so it is offered whether or not guests are.
+  const inviteRoles: MemberRole[] = guestsEnabled
+    ? ["member", "admin", "guest", "viewer"]
+    : ["member", "admin", "viewer"];
   const guestInviteLocked = inviteRole === "guest" && !canAddGuests;
   const views: { value: MembersView; label: string; count: number }[] = [
     {

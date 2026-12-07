@@ -9,6 +9,8 @@ vi.mock("@multica/core/auth", () => ({ useAuthStore: () => null }));
 vi.mock("@multica/core/paths", () => ({
   useCurrentWorkspace: () => ({ id: "workspace-1", slug: "matas" }),
   useWorkspacePaths: () => ({ issueDetail: (id: string) => `/matas/issues/${id}` }),
+  // v0.14 routes an issue by its identifier when it has one.
+  issueRouteRef: (issue: { id: string; identifier?: string | null }) => issue.identifier || issue.id,
 }));
 vi.mock("@multica/core/workspace/queries", () => ({ memberListOptions: () => ({ queryKey: ["members"], queryFn: async () => [] }) }));
 vi.mock("@multica/views/navigation", () => ({

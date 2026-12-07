@@ -641,6 +641,55 @@ describe("MembersTab", () => {
     });
   });
 
+  // Matas (MATA-286): the reader role sits beside upstream's guest.
+  describe("reader (viewer)", () => {
+    it("lists a reader beside a guest, each with its own role", () => {
+      configStore.getState().setFeatureFlags({ [WORKSPACE_GUESTS_FLAG]: true });
+      data.members = [
+        ...data.members,
+        member("user-4", "Linus Torvalds", "guest"),
+        member("user-5", "Edsger Dijkstra", "viewer"),
+      ];
+      renderWithI18n(<MembersTab />);
+
+      const row = (name: string) => screen.getByText(name).closest(".flex.items-center.gap-3") as HTMLElement;
+      expect(within(row("Linus Torvalds")).getByText("Guest")).toBeInTheDocument();
+      expect(within(row("Edsger Dijkstra")).getByText("Reader")).toBeInTheDocument();
+    });
+
+    it.each([false, true])("invites a reader with guests %s", async (guests) => {
+      configStore.getState().setFeatureFlags(guests ? { [WORKSPACE_GUESTS_FLAG]: true } : {});
+      mockCreateMember.mockResolvedValue({});
+      const user = userEvent.setup();
+      renderWithI18n(<MembersTab />);
+
+      await user.click(screen.getByRole("button", { name: "Invite member" }));
+      const dialog = await screen.findByRole("dialog", { name: "Invite member" });
+      await user.type(within(dialog).getByRole("textbox", { name: "Email" }), "reader@acme.dev");
+      await user.click(within(dialog).getByRole("radio", { name: /^Reader/ }));
+      await user.click(within(dialog).getByRole("button", { name: "Invite" }));
+
+      await waitFor(() =>
+        expect(mockCreateMember).toHaveBeenCalledWith("ws-1", { email: "reader@acme.dev", role: "viewer" }),
+      );
+    });
+
+    it("turns a member into a reader and a reader back into a member", async () => {
+      mockUpdateMember.mockResolvedValue({});
+      data.members = [...data.members, member("user-5", "Edsger Dijkstra", "viewer")];
+      const user = userEvent.setup();
+      renderWithI18n(<MembersTab />);
+
+      await user.click(screen.getByRole("button", { name: "Actions for Alan Turing" }));
+      await user.click(await screen.findByRole("menuitem", { name: /Reader/ }));
+      await waitFor(() => expect(mockUpdateMember).toHaveBeenCalledWith("ws-1", "m-user-3", { role: "viewer" }));
+
+      await user.click(screen.getByRole("button", { name: "Actions for Edsger Dijkstra" }));
+      await user.click(await screen.findByRole("menuitem", { name: /^Member/ }));
+      await waitFor(() => expect(mockUpdateMember).toHaveBeenCalledWith("ws-1", "m-user-5", { role: "member" }));
+    });
+  });
+
   it("gives members a read-only view without invite or share-link controls", () => {
     data.members = [
       member("user-1", "Ada Lovelace", "member"),

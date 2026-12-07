@@ -10,6 +10,7 @@
   },
   "filters": {
     "tooltip": "篩選收件箱",
+    "quick_filters": "狀態快速篩選",
     "active_count_other": "{{count}} 個篩選條件",
     "status": "狀態",
     "priority": "優先順序",

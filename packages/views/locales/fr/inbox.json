@@ -10,6 +10,7 @@
   },
   "filters": {
     "tooltip": "Filtrer la boîte de réception",
+    "quick_filters": "Filtres rapides de statut",
     "active_count_one": "{{count}} filtre actif",
     "active_count_other": "{{count}} filtres actifs",
     "status": "Statut",

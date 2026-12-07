@@ -1623,6 +1623,10 @@
       "guest": {
         "label": "Invité",
         "description": "Consulte et commente les projets partagés avec lui. Ne peut pas lancer d'agents."
+      },
+      "viewer": {
+        "label": "Lecteur",
+        "description": "Lit les connaissances partagées des projets dans le portail et via MCP ; aucun accès à Multica."
       }
     },
     "share_links_create_title": "Créer un lien de partage",

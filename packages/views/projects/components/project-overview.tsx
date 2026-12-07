@@ -24,15 +24,24 @@ import { ProjectResourcesSection } from "./project-resources-section";
 
 const TAB_TRIGGER_CLASS = "h-full rounded-none px-2.5";
 
+/** A tab a host app adds to the project page beside Overview / Issues / Activity (Matas: the portfolio tabs). */
+export interface ProjectExtraTab {
+  value: string;
+  label: ReactNode;
+  content: ReactNode;
+}
+
 /** Overview / Issues / Activity switch, sized to sit in a page header and underline at its bottom edge. */
 export function ProjectTabs({
   tab,
   onTabChange,
   issueCount,
+  extraTabs = [],
 }: {
-  tab: ProjectTab;
-  onTabChange: (tab: ProjectTab) => void;
+  tab: ProjectTab | string;
+  onTabChange: (tab: ProjectTab | string) => void;
   issueCount: number;
+  extraTabs?: ProjectExtraTab[];
 }) {
   const { t } = useT("projects");
   const tabsListRef = useRef<HTMLDivElement>(null);
@@ -57,7 +66,7 @@ export function ProjectTabs({
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => onTabChange(value as ProjectTab)}
+      onValueChange={(value) => onTabChange(value as ProjectTab | string)}
       className="min-w-0 self-stretch"
     >
       <TabsList
@@ -75,6 +84,11 @@ export function ProjectTabs({
         <TabsTrigger value="activity" className={TAB_TRIGGER_CLASS}>
           {t(($) => $.detail.tab_activity)}
         </TabsTrigger>
+        {extraTabs.map((extra) => (
+          <TabsTrigger key={extra.value} value={extra.value} className={TAB_TRIGGER_CLASS}>
+            {extra.label}
+          </TabsTrigger>
+        ))}
       </TabsList>
     </Tabs>
   );

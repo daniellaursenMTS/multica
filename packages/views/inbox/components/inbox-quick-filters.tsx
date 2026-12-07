@@ -29,10 +29,15 @@ export function InboxQuickFilters({
   wsId,
   items,
   priorityFilterSupport,
+  className,
+  clearable = true,
 }: {
   wsId: string;
   items: InboxItem[];
   priorityFilterSupport: InboxPriorityFilterSupport;
+  className?: string;
+  /** Off where the filter menu beside it already clears (the Work panel's Inbox section). */
+  clearable?: boolean;
 }) {
   const { t } = useT("inbox");
   const filters = useInboxFilters(wsId);
@@ -66,7 +71,7 @@ export function InboxQuickFilters({
     <div
       role="group"
       aria-label={t(($) => $.filters.quick_filters)}
-      className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1.5"
+      className={cn("flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1.5", className)}
     >
       {options.map((option) => {
         const active = effectiveFilters.statuses.includes(option.key);
@@ -95,7 +100,7 @@ export function InboxQuickFilters({
           </button>
         );
       })}
-      {activeCount > 0 && (
+      {clearable && activeCount > 0 && (
         <button
           type="button"
           onClick={() => clearFilters(wsId)}

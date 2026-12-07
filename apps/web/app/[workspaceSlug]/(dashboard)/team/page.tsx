@@ -176,7 +176,7 @@ export default function TeamPage() {
                       <ul className="flex flex-col gap-1">
                         {person.seats.map((s) => (
                           <li key={s.row.id + s.role}>
-                            <AppLink href={`${p.projectDetail(s.row.id)}?view=diamond`} className="font-medium hover:underline">{s.row.name}</AppLink>
+                            <AppLink href={`${p.projectDetail(s.row.id)}?tab=diamond`} className="font-medium hover:underline">{s.row.name}</AppLink>
                             <span className="text-muted-foreground"> · {s.role === "stakeholder"
                               ? `Stakeholder${s.title ? ` (${s.title})` : ""}` : `${ROLE_NAME[s.role]}${s.confirmed ? "" : " (skal bekræftes)"}`}</span>
                           </li>

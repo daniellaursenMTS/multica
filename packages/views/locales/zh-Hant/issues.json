@@ -305,6 +305,7 @@
     "sort_due_date": "截止日期",
     "sort_created": "建立時間",
     "sort_updated": "更新時間",
+    "sort_last_activity": "最近活動",
     "sort_title": "標題",
     "card_priority": "優先順序",
     "card_description": "描述",

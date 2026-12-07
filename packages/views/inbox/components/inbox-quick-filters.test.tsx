@@ -5,20 +5,21 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setApiInstance } from "@multica/core/api";
 import type { ApiClient } from "@multica/core/api/client";
-import { STATUS_ORDER } from "@multica/core/issues/config";
+import { BUILT_IN_STATUS_CATEGORY, BUILT_IN_STATUS_ORDER } from "@multica/core/issues/config";
 import { useInboxFilterStore } from "@multica/core/inbox/filter-store";
 import type { InboxItem, IssueStatusEntry } from "@multica/core/types";
 import { renderWithI18n } from "../../test/i18n";
 import { InboxQuickFilters } from "./inbox-quick-filters";
 
-function statusEntry(category: (typeof STATUS_ORDER)[number]): IssueStatusEntry {
+// The workspace's statuses as v0.14 seeds them: each built-in status under its category.
+function statusEntry(key: (typeof BUILT_IN_STATUS_ORDER)[number]): IssueStatusEntry {
   return {
-    id: `status-${category}`,
+    id: `status-${key}`,
     workspace_id: "ws-1",
-    key: category,
-    name: category,
+    key,
+    name: key,
     description: "",
-    category,
+    category: BUILT_IN_STATUS_CATEGORY[key],
     color: "#888888",
     is_system: true,
     position: 0,
@@ -60,9 +61,9 @@ const ITEMS = [
 function renderQuickFilters() {
   setApiInstance({
     listIssueStatuses: async () => ({
-      statuses: STATUS_ORDER.map(statusEntry),
+      statuses: BUILT_IN_STATUS_ORDER.map(statusEntry),
       categories: [],
-      total: STATUS_ORDER.length,
+      total: BUILT_IN_STATUS_ORDER.length,
     }),
   } as unknown as ApiClient);
   const queryClient = new QueryClient({

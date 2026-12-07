@@ -210,6 +210,24 @@ beforeEach(() => {
 });
 
 describe("InboxSection", () => {
+  // Matas (MATA-229): on desktop the Inbox list is this section, so the quick filters are here.
+  it("filters by status in one click from the quick filters", () => {
+    renderSection([
+      item({ id: "n1", issue_id: "issue-a", title: "Working one", issue_status: "in_progress" }),
+      item({ id: "n2", issue_id: "issue-b", title: "Review one", issue_status: "in_review", created_at: "2026-11-09T08:00:00Z" }),
+      item({ id: "n3", issue_id: "issue-c", title: "Done one", issue_status: "done", created_at: "2026-11-08T08:00:00Z" }),
+    ]);
+
+    const quick = screen.getByRole("group", { name: "Quick status filters" });
+    const review = within(quick).getByRole("button", { name: /In Review/ });
+    expect(review).toHaveTextContent("1");
+    fireEvent.click(review);
+
+    expect(review).toHaveAttribute("aria-pressed", "true");
+    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("Review one")]);
+    expect(within(quick).queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it("lists read and unread notifications, one row per issue, newest first", () => {
     renderSection([
       item({ id: "n1", issue_id: "issue-a", title: "Older issue", read: true, created_at: "2026-11-09T08:00:00Z" }),

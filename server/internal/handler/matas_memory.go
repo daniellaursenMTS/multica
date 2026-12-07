@@ -475,6 +475,10 @@ func (h *Handler) matasMemoryScope(r *http.Request, ws, member pgtype.UUID, only
 // matasScope is matasMemoryScope for any reader: readable says, from a project's intake metadata,
 // whether the reader reads its content.
 func (h *Handler) matasScope(r *http.Request, ws pgtype.UUID, only *pgtype.UUID, everyProject bool, readable func(map[string]json.RawMessage) bool) ([]matasMemoryProject, error) {
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return nil, errors.New("could not read project access")
+	}
 	intakes, err := h.matasIntakes(r, ws)
 	if err != nil {
 		return nil, errors.New("could not read project fields")
@@ -502,9 +506,9 @@ func (h *Handler) matasScope(r *http.Request, ws pgtype.UUID, only *pgtype.UUID,
 	out := []matasMemoryProject{}
 	for _, pid := range ids {
 		id := util.UUIDToString(pid)
-		project, err := h.matasProject(r, ws, id)
+		project, err := h.matasVisibleProject(r, ws, id, hidden)
 		if err != nil {
-			continue // a view for a project in another workspace, or one that is gone
+			continue // a view for a project in another workspace, one that is gone, or a private one
 		}
 		m := intakes[id]
 		v, has := views[id]

@@ -630,8 +630,13 @@ type MemberWithUserResponse struct {
 
 // GetMyMembership returns the caller's own membership in the workspace. A viewer may call it
 // (MATA-286), so the frontend can show them the page that points to the portal; the member list
-// is not open to viewers.
+// is not open to viewers. An agent run has no membership of its own: like every other membership
+// route, it refuses machine credentials.
 func (h *Handler) GetMyMembership(w http.ResponseWriter, r *http.Request) {
+	if isMachineCredentialActor(r) {
+		writeError(w, http.StatusForbidden, "an agent run has no membership of its own")
+		return
+	}
 	member, ok := ctxMember(r.Context())
 	if !ok {
 		writeError(w, http.StatusNotFound, "workspace not found")

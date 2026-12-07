@@ -164,6 +164,10 @@ var privateProjectRouteRequests = map[string]privateRouteRequest{
 		return fmt.Sprintf(`{"label_id":%q}`, f.shared.labelID)
 	}},
 	"PUT /api/issues/{id}/metadata/{key}": {body: func(*privateRouteFixture, string) string { return `{"value":"probe"}` }},
+	// Matas (MATA-424): a decision is confirmed with an action; the project's memory is read after it.
+	"POST /api/projects/{id}/decision-log/confirm": {body: func(*privateRouteFixture, string) string {
+		return `{"post":"B-001","rev":1,"action":"confirm"}`
+	}},
 	"POST /api/comments/{commentId}/sub-issues": {body: func(f *privateRouteFixture, _ string) string {
 		return fmt.Sprintf(`{"mode":"manual","capture_token":%q,"issue":{"title":"Probe sub-issue"}}`, f.captureToken())
 	}},

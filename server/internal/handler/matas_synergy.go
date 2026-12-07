@@ -116,9 +116,16 @@ func (h *Handler) matasSynergyIssues(r *http.Request, ws pgtype.UUID, terms []st
 	for i, t := range terms {
 		patterns[i] = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(t) + "%"
 	}
-	const work = `workspace_id = $1 AND project_id IS NOT NULL AND NOT (metadata ?| array['pf_intake', 'portfolio_context', 'capex_usage'])`
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return nil, nil, errors.New("could not read project access")
+	}
+	// hiddenParam leaves out the private projects the caller may not see.
+	work := func(hiddenParam string) string {
+		return `workspace_id = $1 AND project_id IS NOT NULL AND NOT (metadata ?| array['pf_intake', 'portfolio_context', 'capex_usage']) AND ` + hiddenProjectPredicate("project_id", hiddenParam)
+	}
 	counts := map[string]int{}
-	rows, err := h.DB.Query(r.Context(), `SELECT project_id, count(*) FROM issue WHERE `+work+` GROUP BY project_id`, ws)
+	rows, err := h.DB.Query(r.Context(), `SELECT project_id, count(*) FROM issue WHERE `+work("$2")+` GROUP BY project_id`, ws, hidden.IDs())
 	if err != nil {
 		return nil, nil, errors.New("could not read issues")
 	}
@@ -133,9 +140,9 @@ func (h *Handler) matasSynergyIssues(r *http.Request, ws pgtype.UUID, terms []st
 	}
 	rows.Close()
 	rows, err = h.DB.Query(r.Context(), `SELECT id, number, title, left(coalesce(description, ''), 4000), status, project_id, to_char(updated_at AT TIME ZONE 'Europe/Copenhagen', 'YYYY-MM-DD')
-		FROM issue WHERE `+work+` AND (title ILIKE ANY($2) OR description ILIKE ANY($2))
+		FROM issue WHERE `+work("$6")+` AND (title ILIKE ANY($2) OR description ILIKE ANY($2))
 		AND ($3 = '' OR updated_at >= $3::date) AND ($4 = '' OR updated_at < $4::date + 1)
-		ORDER BY updated_at DESC LIMIT $5`, ws, patterns, since, until, matasSynergyMaxIssues)
+		ORDER BY updated_at DESC LIMIT $5`, ws, patterns, since, until, matasSynergyMaxIssues, hidden.IDs())
 	if err != nil {
 		return nil, nil, errors.New("could not read issues")
 	}

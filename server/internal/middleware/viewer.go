@@ -56,9 +56,22 @@ func ViewerAllowlist() []string {
 	return out
 }
 
-// IsViewer is true for the reader role. The realtime socket uses it too.
+// IsViewer is true for the reader role.
 func IsViewer(role string) bool {
 	return role == RoleViewer
+}
+
+// RealtimeAllowed is the one rule for who may hold the realtime stream of a workspace: a member,
+// admin or owner. A guest (MUL-9420) may not, because workspace fanout is not narrowed to its
+// projects; a viewer may not, because events carry issue and comment content; and neither may a
+// role this build does not know. The socket check, the recheck of open sockets and the fanout
+// audience all ask this.
+func RealtimeAllowed(role string) bool {
+	switch role {
+	case "owner", "admin", "member":
+		return true
+	}
+	return false
 }
 
 // ViewerGate refuses a viewer every route in routes that is not on the allowlist. It runs after

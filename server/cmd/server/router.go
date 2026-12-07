@@ -45,7 +45,6 @@ import (
 	"github.com/multica-ai/multica/server/internal/integrations/weixin"
 	obsmetrics "github.com/multica-ai/multica/server/internal/metrics"
 	"github.com/multica-ai/multica/server/internal/middleware"
-	"github.com/multica-ai/multica/server/internal/projectaccess"
 	"github.com/multica-ai/multica/server/internal/realtime"
 	"github.com/multica-ai/multica/server/internal/seatcapacity"
 	"github.com/multica-ai/multica/server/internal/service"
@@ -3060,9 +3059,8 @@ type membershipChecker struct {
 	queries *db.Queries
 }
 
-// IsMember answers for realtime, which guests (MUL-9420) do not get: see
-// GetRealtimeMemberships. Neither does a viewer (MATA-286): events carry issue and
-// comment content.
+// IsMember answers for realtime, which guests (MUL-9420) and viewers (MATA-286)
+// do not get: middleware.RealtimeAllowed is the rule.
 func (mc *membershipChecker) IsMember(ctx context.Context, userID, workspaceID string) (bool, error) {
 	member, err := mc.queries.GetMemberByUserAndWorkspace(ctx, db.GetMemberByUserAndWorkspaceParams{
 		UserID:      parseUUID(userID),
@@ -3074,7 +3072,7 @@ func (mc *membershipChecker) IsMember(ctx context.Context, userID, workspaceID s
 	if err != nil {
 		return false, err
 	}
-	return !projectaccess.IsGuestRole(member.Role) && !middleware.IsViewer(member.Role), nil
+	return middleware.RealtimeAllowed(member.Role), nil
 }
 
 func (mc *membershipChecker) Members(ctx context.Context, identities []realtime.MembershipIdentity) (map[realtime.MembershipIdentity]bool, error) {
@@ -3098,7 +3096,9 @@ func (mc *membershipChecker) Members(ctx context.Context, identities []realtime.
 	type pair struct{ workspaceID, userID pgtype.UUID }
 	current := make(map[pair]bool, len(rows))
 	for _, row := range rows {
-		current[pair{row.WorkspaceID, row.UserID}] = true
+		if middleware.RealtimeAllowed(row.Role) {
+			current[pair{row.WorkspaceID, row.UserID}] = true
+		}
 	}
 	// Return the exact request keys, including valid UUID spellings that are
 	// different from the database's canonical lowercase rendering.

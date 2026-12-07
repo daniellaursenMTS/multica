@@ -1,6 +1,8 @@
 -- name: ListWorkspaces :many
 -- The role narrows what a guest is shown (workspaceResponseFor). A role this
 -- build does not know is no membership (see GetMemberByUserAndWorkspace).
+-- Matas: a viewer's workspaces are listed, so the frontend can show it the
+-- portal page and the viewer gate can tell a viewer-only user.
 SELECT w.id, w.name, w.slug, w.description, w.settings,
        w.created_at, w.updated_at, w.context, w.repos,
        w.issue_prefix, w.issue_counter, w.avatar_url, w.attribution_fail_closed, m.pinned_at,
@@ -8,7 +10,7 @@ SELECT w.id, w.name, w.slug, w.description, w.settings,
 FROM member m
 JOIN workspace w ON w.id = m.workspace_id
 WHERE m.user_id = $1
-  AND m.role IN ('owner', 'admin', 'member', 'guest')
+  AND m.role IN ('owner', 'admin', 'member', 'guest', 'viewer')
 ORDER BY m.pinned_at DESC NULLS LAST, w.created_at ASC;
 
 -- name: ListDaemonWorkspaces :many

@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -46,6 +47,14 @@ type taskRunRoles struct {
 // ErrTaskRunPersonNotMember means a person behind the run is not a member of
 // the workspace, so the run has no role there at all.
 var ErrTaskRunPersonNotMember = errors.New("a person behind this agent run is not a member of this workspace")
+
+// ErrTaskRunReader means a reader (workspace role viewer, MATA-286) is behind
+// the run. Readers act through no agent: a question they ask through
+// multica_ask_project names them only as its sender (MATA-424). The viewer
+// gate keeps readers to their allowlist by their own account, so a run capped
+// to viewer would otherwise act as a member on every route. It counts as
+// ErrTaskRunPersonNotMember, which every caller of CapRole already refuses.
+var ErrTaskRunReader = fmt.Errorf("%w: a reader (workspace role viewer) is behind this agent run, and readers act through no agent", ErrTaskRunPersonNotMember)
 
 // NewTaskRun returns the run for a token bound to runtimeOwnerID. Copies share
 // one per-request cache of the roles CapRole looks up.
@@ -142,6 +151,9 @@ func (run TaskRun) CapRole(ctx context.Context, q memberGetter, member db.Member
 	if roleRank(lowest) < roleRank(member.Role) {
 		member.Role = lowest
 	}
+	if IsViewer(member.Role) {
+		return db.Member{}, ErrTaskRunReader
+	}
 	if !run.OriginatorID.Valid {
 		member = capAtMember(member)
 	}
@@ -202,7 +214,8 @@ func (run TaskRun) lowestRole(ctx context.Context, q memberGetter, known db.Memb
 }
 
 // roleRank orders workspace roles. An unknown role ranks below every known one,
-// so a cap that meets one fails closed.
+// so a cap that meets one fails closed. The Matas reader (viewer, MATA-286)
+// ranks below guest: it may see less than a guest.
 func roleRank(role string) int {
 	switch role {
 	case "owner":
@@ -213,6 +226,8 @@ func roleRank(role string) int {
 		return 1
 	case "guest":
 		return 0
+	case RoleViewer:
+		return -1
 	}
-	return -1
+	return -2
 }

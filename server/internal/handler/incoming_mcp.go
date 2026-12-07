@@ -327,7 +327,7 @@ func (h *Handler) mcpGetIssue(r *http.Request, raw json.RawMessage) (any, error)
 		return nil, errors.New("issue not found in this workspace")
 	}
 	// A reader sees only the questions they asked themselves.
-	if h.matasViewer(r) && (issue.CreatorType != "member" || util.UUIDToString(issue.CreatorID) != requestUserID(r)) {
+	if h.matasViewer(r) && !matasAskedBy(issue, requestUserID(r)) {
 		return nil, errors.New("issue not found in this workspace")
 	}
 	return h.mcpIssueReceipt(r, issue), nil

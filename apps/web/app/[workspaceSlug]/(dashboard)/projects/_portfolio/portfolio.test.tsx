@@ -19,6 +19,8 @@ vi.mock("@multica/core/auth", () => ({
 vi.mock("@multica/core/paths", () => ({
   useCurrentWorkspace: () => ({ id: "workspace-1", slug: "matas" }),
   useWorkspacePaths: () => ({ issueDetail: (id: string) => `/matas/issues/${id}` }),
+  // v0.14 routes an issue by its identifier when it has one.
+  issueRouteRef: (issue: { id: string; identifier?: string | null }) => issue.identifier || issue.id,
 }));
 vi.mock("@multica/views/navigation", () => ({
   AppLink: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,

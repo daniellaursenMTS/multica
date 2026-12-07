@@ -20,6 +20,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/issuestatus"
 	"github.com/multica-ai/multica/server/internal/logger"
 	obsmetrics "github.com/multica-ai/multica/server/internal/metrics"
+	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/internal/projectaccess"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -153,13 +154,16 @@ var guestWorkspaceSettings = []string{
 // A guest (MUL-9420) gets what identifies and displays the workspace, not the
 // agent instructions (context), repositories, or settings that configure it.
 // The fields stay present, empty, so every client parses the same shape.
+// A viewer (Matas, MATA-286) sees less than a guest: no settings at all, since
+// its page shows only the workspace's name.
 func (h *Handler) workspaceResponseFor(w db.Workspace, role string) WorkspaceResponse {
 	resp := h.workspaceToResponse(w)
-	if !projectaccess.IsGuestRole(role) {
+	viewer := middleware.IsViewer(role)
+	if !projectaccess.IsGuestRole(role) && !viewer {
 		return resp
 	}
 	settings := map[string]any{}
-	if all, ok := resp.Settings.(map[string]any); ok {
+	if all, ok := resp.Settings.(map[string]any); ok && !viewer {
 		for _, key := range guestWorkspaceSettings {
 			if v, ok := all[key]; ok {
 				settings[key] = v

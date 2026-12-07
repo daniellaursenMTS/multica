@@ -176,3 +176,47 @@ func TestMatasPrivateProjectsStayHidden(t *testing.T) {
 		}
 	}
 }
+
+// A viewer sees less of its workspace than a guest: its name and id, for the page that points to
+// the portal, but not the agent instructions (context), the repositories or any setting.
+func TestMatasViewerWorkspaceIsNarrowed(t *testing.T) {
+	tag := uuid.NewString()[:8]
+	viewer := dbfx.User(t, "Vera", "ws-viewer-"+tag+"@matas.test")
+	dbfx.Member(t, testWorkspaceID, viewer, "viewer")
+	var context, repos, settings *string
+	dbfx.QueryRow(t, `SELECT context, repos::text, settings::text FROM workspace WHERE id = $1`, testWorkspaceID).Scan(&context, &repos, &settings)
+	dbfx.Cleanup(t, `UPDATE workspace SET context = $2, repos = $3::jsonb, settings = $4::jsonb WHERE id = $1`, testWorkspaceID, context, repos, settings)
+	dbfx.Exec(t, `UPDATE workspace SET context = 'Agentinstruks '||$2, repos = '[{"url":"https://example.test/repo"}]'::jsonb,
+		settings = settings || '{"github_enabled": true, "secret_setting": "x"}'::jsonb WHERE id = $1`, testWorkspaceID, tag)
+
+	check := func(how string, got WorkspaceResponse) {
+		t.Helper()
+		raw, _ := json.Marshal(got)
+		settings, _ := got.Settings.(map[string]any)
+		repos, _ := got.Repos.([]any)
+		if got.ID != testWorkspaceID || got.Name == "" || got.Context != nil || len(repos) != 0 || len(settings) != 0 {
+			t.Errorf("%s: %s", how, raw)
+		}
+	}
+	var all []WorkspaceResponse
+	testutil.Call(t, testHandler.ListWorkspaces, asUser(newRequest(http.MethodGet, "/api/workspaces/", nil), viewer)).Want(http.StatusOK).JSON(&all)
+	found := false
+	for _, ws := range all {
+		if ws.ID == testWorkspaceID {
+			found = true
+			check("list", ws)
+		}
+	}
+	if !found {
+		t.Fatal("the viewer's workspace is not in its list")
+	}
+	var one WorkspaceResponse
+	testutil.Call(t, testHandler.GetWorkspace, withURLParams(asUser(newRequest(http.MethodGet, "/", nil), viewer), "id", testWorkspaceID)).Want(http.StatusOK).JSON(&one)
+	check("get", one)
+
+	// A member still gets the whole workspace.
+	testutil.Call(t, testHandler.GetWorkspace, withURLParams(newRequest(http.MethodGet, "/", nil), "id", testWorkspaceID)).Want(http.StatusOK).JSON(&one)
+	if one.Context == nil || !strings.Contains(*one.Context, tag) {
+		t.Errorf("owner lost the context: %v", one.Context)
+	}
+}

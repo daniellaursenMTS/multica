@@ -62,6 +62,23 @@ func TestMatasOnlyStakeholders(t *testing.T) {
 	}
 }
 
+// The role constraints are upstream's, and upstream replaces them when it adds a role (699 did for
+// guest, without viewer). 90001_matas_viewer_role reopens them; this fails if a later migration
+// closes them again, which an upstream merge can do without a conflict.
+func TestMatasViewerSurvivesAllMigrations(t *testing.T) {
+	tag := uuid.NewString()[:8]
+	dbfx.Insert(t, "workspace_invitation", testutil.Cols{
+		"workspace_id":  testWorkspaceID,
+		"inviter_id":    testUserID,
+		"invitee_email": "viewer-invite-" + tag + "@matas.test",
+		"role":          "viewer",
+		"status":        "pending",
+		"expires_at":    testutil.Raw("now() + interval '1 day'"),
+	})
+	reader := dbfx.User(t, "Vera", "viewer-member-"+tag+"@matas.test")
+	dbfx.Member(t, testWorkspaceID, reader, "viewer")
+}
+
 func TestMatasProjectLeadAndViewer(t *testing.T) {
 	tag := uuid.NewString()[:8]
 	counter := func() int {

@@ -217,3 +217,37 @@ func TestParseRuntimeMcpAllowList(t *testing.T) {
 		t.Fatalf("empty allow = %v", got)
 	}
 }
+
+// The OpenCode global JSONC file is read for the inventory, but MATA-287 still
+// applies: without an allow-list entry none of its servers reach a task.
+func TestMergeRuntimeAndAgentMcpConfigDeniesOpenCodeJSONCByDefault(t *testing.T) {
+	redirectTestHome(t, t.TempDir())
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	dir := filepath.Join(configHome, "opencode")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	jsonc := `{"mcp":{
+		// The user's own server.
+		"user-hub":{"type":"local","command":["fixture"]},
+	}}`
+	if err := os.WriteFile(filepath.Join(dir, "opencode.jsonc"), []byte(jsonc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agentConfig := json.RawMessage(`{"mcpServers":{"managed":{"command":"managed-server"}}}`)
+	merged, passed, err := mergeRuntimeAndAgentMcpConfig("opencode", "", agentConfig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passed) != 0 || strings.Contains(string(merged), "user-hub") {
+		t.Fatalf("runtime server leaked: passed=%v merged=%s", passed, merged)
+	}
+	merged, passed, err = mergeRuntimeAndAgentMcpConfig("opencode", "", agentConfig, parseRuntimeMcpAllowList("user-hub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passed) != 1 || passed[0] != "user-hub" {
+		t.Fatalf("allow-listed server not passed: passed=%v merged=%s", passed, merged)
+	}
+}

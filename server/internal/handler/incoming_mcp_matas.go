@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/internal/projectaccess"
@@ -200,6 +202,33 @@ func matasAskedBy(issue db.Issue, userID string) bool {
 	m := map[string]json.RawMessage{}
 	_ = json.Unmarshal(issue.Metadata, &m)
 	return issue.CreatorType == "agent" && metaString(m, matasAskedByKey) == userID
+}
+
+// matasRunReader is the reader a run answers when its issue is a question asked through
+// multica_ask_project (MATA-445). The run is accountable to the agent's owner, so without this it
+// would see the owner's private projects; hiddenProjectsForAgentRun adds the reader to its
+// principals instead. asked is true with an invalid reader when the sender is not a valid id or
+// the issue cannot be read, so the caller hides every private project.
+func (h *Handler) matasRunReader(ctx context.Context, task db.AgentTaskQueue) (reader pgtype.UUID, asked bool, err error) {
+	if !task.IssueID.Valid {
+		return pgtype.UUID{}, false, nil
+	}
+	var sender pgtype.Text
+	err = h.DB.QueryRow(ctx, `SELECT metadata->>'`+matasAskedByKey+`' FROM issue WHERE id = $1`, task.IssueID).Scan(&sender)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pgtype.UUID{}, true, nil
+	}
+	if err != nil {
+		return pgtype.UUID{}, false, err
+	}
+	if !sender.Valid {
+		return pgtype.UUID{}, false, nil
+	}
+	reader, err = util.ParseUUID(sender.String)
+	if err != nil {
+		return pgtype.UUID{}, true, nil
+	}
+	return reader, true, nil
 }
 
 // matasProject finds a project the caller may see by its UUID or its project number (e.g. 1004-2).

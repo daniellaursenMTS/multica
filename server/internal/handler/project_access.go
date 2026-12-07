@@ -63,7 +63,19 @@ func (h *Handler) hiddenProjectsForAgentRun(ctx context.Context, workspaceID pgt
 	if err != nil {
 		return projectaccess.Hidden{}, err
 	}
-	return projectaccess.ForPrincipals(ctx, h.Queries, workspaceID, projectaccess.RunPrincipals(task, agent.OwnerID)...)
+	principals := projectaccess.RunPrincipals(task, agent.OwnerID)
+	// Matas (MATA-445): a run answering a reader's question is bounded by the reader too.
+	reader, asked, err := h.matasRunReader(ctx, task)
+	if err != nil {
+		return projectaccess.Hidden{}, err
+	}
+	if asked {
+		if !reader.Valid {
+			return projectaccess.ForPrincipals(ctx, h.Queries, workspaceID)
+		}
+		principals = append(principals, reader)
+	}
+	return projectaccess.ForPrincipals(ctx, h.Queries, workspaceID, principals...)
 }
 
 // requestHiddenProjects is hiddenProjects for handlers: it writes a 500 and

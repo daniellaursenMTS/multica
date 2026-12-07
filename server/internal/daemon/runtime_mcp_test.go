@@ -813,7 +813,7 @@ func TestMergeRuntimeAndAgentMcpConfigOpencodeDisabledServers(t *testing.T) {
 				}
 			}
 
-			merged, _, err := mergeRuntimeAndAgentMcpConfig("opencode", "2.2.0", json.RawMessage(tc.agentConfig), nil) // TODO(upgrade-v0.14 D7): upstream expects runtime servers merged; ours needs an allow list
+			merged, _, err := mergeRuntimeAndAgentMcpConfig("opencode", "2.2.0", json.RawMessage(tc.agentConfig), parseRuntimeMcpAllowList("local-off,remote-off,local-on,remote-on")) // disabled servers stay out even when allow-listed
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1015,7 +1015,7 @@ func TestOpenCodeGlobalMCPReadsJSONC(t *testing.T) {
 				t.Fatalf("inventory did not reflect the JSONC layer: %+v", inventory)
 			}
 
-			merged, _, err := mergeRuntimeAndAgentMcpConfig("opencode", tc.cliVersion, json.RawMessage(`{"mcpServers":{"managed":{"command":"managed-server"}}}`), nil) // TODO(upgrade-v0.14 D7): upstream expects runtime servers merged; ours needs an allow list
+			merged, _, err := mergeRuntimeAndAgentMcpConfig("opencode", tc.cliVersion, json.RawMessage(`{"mcpServers":{"managed":{"command":"managed-server"}}}`), parseRuntimeMcpAllowList("keep,off,added,ignored"))
 			if err != nil {
 				t.Fatal(err)
 			}

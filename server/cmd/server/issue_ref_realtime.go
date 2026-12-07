@@ -11,7 +11,7 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/events"
 	"github.com/multica-ai/multica/server/internal/handler"
-	"github.com/multica-ai/multica/server/internal/projectaccess"
+	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/internal/realtime"
 	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -182,7 +182,7 @@ func (a *dbPrivateProjectAudience) IssueRefReaders(ctx context.Context, e events
 }
 
 // Members lists the members of a workspace who receive realtime events: all
-// but guests (MUL-9420).
+// but guests (MUL-9420) and viewers (MATA-286), by middleware.RealtimeAllowed.
 func (a *dbPrivateProjectAudience) Members(ctx context.Context, workspaceID string) ([]string, error) {
 	wsUUID, err := util.ParseUUID(workspaceID)
 	if err != nil {
@@ -194,7 +194,7 @@ func (a *dbPrivateProjectAudience) Members(ctx context.Context, workspaceID stri
 	}
 	out := make([]string, 0, len(rows))
 	for _, m := range rows {
-		if !projectaccess.IsGuestRole(m.Role) {
+		if middleware.RealtimeAllowed(m.Role) {
 			out = append(out, util.UUIDToString(m.UserID))
 		}
 	}

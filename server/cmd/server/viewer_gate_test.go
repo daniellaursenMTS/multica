@@ -18,6 +18,8 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/middleware"
+	"github.com/multica-ai/multica/server/internal/realtime"
+	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
 // The reader (workspace role viewer, MATA-286) is refused every route outside one allowlist.
@@ -186,5 +188,41 @@ func TestViewerGate(t *testing.T) {
 	_, body := viewerTestRequest(t, viewer, "POST", "/api/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"multica_create_task","arguments":{}}}`)
 	if !strings.Contains(body, `"isError":true`) || !strings.Contains(body, "readers") {
 		t.Errorf("viewer create_task: %s", body)
+	}
+}
+
+// TestRealtimeRefusesGuestAndViewer: the socket check, the recheck of open sockets and the fanout
+// audience all follow middleware.RealtimeAllowed (MATA-424), so a guest and a viewer get no
+// realtime by any of the three.
+func TestRealtimeRefusesGuestAndViewer(t *testing.T) {
+	ctx := context.Background()
+	queries := db.New(testPool)
+	checker := &membershipChecker{queries: queries}
+	users := map[string]string{}
+	identities := []realtime.MembershipIdentity{}
+	for _, role := range []string{"member", "guest", "viewer"} {
+		userID, _ := viewerTestUser(t, role)
+		users[role] = userID
+		identities = append(identities, realtime.MembershipIdentity{UserID: userID, WorkspaceID: testWorkspaceID})
+	}
+	audience, err := newPrivateProjectAudience(queries).Members(ctx, testWorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rechecked, err := checker.Members(ctx, identities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for role, userID := range users {
+		want := middleware.RealtimeAllowed(role)
+		socket, err := checker.IsMember(ctx, userID, testWorkspaceID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		recheck := rechecked[realtime.MembershipIdentity{UserID: userID, WorkspaceID: testWorkspaceID}]
+		fanout := slices.Contains(audience, userID)
+		if socket != want || recheck != want || fanout != want {
+			t.Errorf("%s: socket %v, recheck %v, fanout %v; want %v", role, socket, recheck, fanout, want)
+		}
 	}
 }

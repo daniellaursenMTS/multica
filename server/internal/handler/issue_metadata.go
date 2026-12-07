@@ -175,6 +175,10 @@ func (h *Handler) SetIssueMetadataKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, key+" is written by the server when it has run the synergy check for a new diamond; it cannot be set")
 		return
 	}
+	if matasAskReserved(key) {
+		writeError(w, http.StatusBadRequest, key+" is written by the server when a reader asks a question; it cannot be set")
+		return
+	}
 
 	var req SetIssueMetadataKeyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -303,6 +307,10 @@ func (h *Handler) DeleteIssueMetadataKey(w http.ResponseWriter, r *http.Request)
 	}
 	if matasSynergyReserved(key) {
 		writeError(w, http.StatusBadRequest, key+" records that the synergy check ran and cannot be removed")
+		return
+	}
+	if matasAskReserved(key) {
+		writeError(w, http.StatusBadRequest, key+" records which reader asked a question and cannot be removed")
 		return
 	}
 

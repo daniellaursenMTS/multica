@@ -11,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/middleware"
+	"github.com/multica-ai/multica/server/internal/projectaccess"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -103,8 +105,19 @@ func matasWithoutEmails(raw json.RawMessage) json.RawMessage {
 	return out
 }
 
-// matasIntakes returns each project's intake issue metadata (pf_intake), keyed by project.
+// matasHidden is the private projects (projectaccess) the caller may not see. Every Matas read of
+// projects leaves them out, as if they did not exist (MATA-424).
+func (h *Handler) matasHidden(r *http.Request, ws pgtype.UUID) (projectaccess.Hidden, error) {
+	return h.hiddenProjects(r, util.UUIDToString(ws))
+}
+
+// matasIntakes returns each project's intake issue metadata (pf_intake), keyed by project, for the
+// projects the caller may see.
 func (h *Handler) matasIntakes(r *http.Request, ws pgtype.UUID) (map[string]map[string]json.RawMessage, error) {
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := h.DB.Query(r.Context(), `SELECT project_id, metadata FROM issue WHERE workspace_id = $1 AND project_id IS NOT NULL AND metadata @> '{"pf_intake": true}'::jsonb ORDER BY created_at`, ws)
 	if err != nil {
 		return nil, err
@@ -116,6 +129,9 @@ func (h *Handler) matasIntakes(r *http.Request, ws pgtype.UUID) (map[string]map[
 		var raw []byte
 		if err := rows.Scan(&pid, &raw); err != nil {
 			return nil, err
+		}
+		if !hidden.CanSeeProject(pid) {
+			continue
 		}
 		m := map[string]json.RawMessage{}
 		_ = json.Unmarshal(raw, &m)
@@ -163,8 +179,41 @@ func (h *Handler) matasViewer(r *http.Request) bool {
 	return err == nil && middleware.IsViewer(h.matasRole(r, ws, member))
 }
 
-// matasProject finds a project by its UUID or its project number (e.g. 1004-2).
+// matasAskedByKey names the reader who asked a question through multica_ask_project. The agent
+// that answers is the issue's creator, so this is how the reader finds their own question again
+// (mcpGetIssue). Only the server writes it.
+const matasAskedByKey = "mcp_asked_by"
+
+func matasAskReserved(key string) bool {
+	return key == matasAskedByKey
+}
+
+// matasAskedBy is whether issue is a question the reader userID asked: named as its sender, or,
+// for a question asked before MATA-424, its creator.
+func matasAskedBy(issue db.Issue, userID string) bool {
+	if userID == "" {
+		return false
+	}
+	if issue.CreatorType == "member" {
+		return util.UUIDToString(issue.CreatorID) == userID
+	}
+	m := map[string]json.RawMessage{}
+	_ = json.Unmarshal(issue.Metadata, &m)
+	return issue.CreatorType == "agent" && metaString(m, matasAskedByKey) == userID
+}
+
+// matasProject finds a project the caller may see by its UUID or its project number (e.g. 1004-2).
 func (h *Handler) matasProject(r *http.Request, ws pgtype.UUID, id string) (db.Project, error) {
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return db.Project{}, errors.New("could not read project access")
+	}
+	return h.matasVisibleProject(r, ws, id, hidden)
+}
+
+// matasVisibleProject is matasProject with the caller's hidden projects already read. A private
+// project the caller may not see is not found, like one that does not exist.
+func (h *Handler) matasVisibleProject(r *http.Request, ws pgtype.UUID, id string, hidden projectaccess.Hidden) (db.Project, error) {
 	id = strings.TrimSpace(id)
 	pid, err := util.ParseUUID(id)
 	if err != nil {
@@ -176,7 +225,7 @@ func (h *Handler) matasProject(r *http.Request, ws pgtype.UUID, id string) (db.P
 		}
 	}
 	p, err := h.Queries.GetProjectInWorkspace(r.Context(), db.GetProjectInWorkspaceParams{ID: pid, WorkspaceID: ws})
-	if err != nil {
+	if err != nil || !hidden.CanSeeProject(p.ID) {
 		return db.Project{}, errors.New("project not found in this workspace")
 	}
 	return p, nil
@@ -191,6 +240,10 @@ func (h *Handler) mcpListProjects(r *http.Request, raw json.RawMessage) (any, er
 		return nil, err
 	}
 	viewer := h.matasViewer(r)
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return nil, errors.New("could not read project access")
+	}
 	projects, err := h.Queries.ListProjects(r.Context(), db.ListProjectsParams{WorkspaceID: ws})
 	if err != nil {
 		return nil, errors.New("could not list projects")
@@ -201,6 +254,9 @@ func (h *Handler) mcpListProjects(r *http.Request, raw json.RawMessage) (any, er
 	}
 	list := []any{}
 	for _, p := range projects {
+		if !hidden.CanSeeProject(p.ID) {
+			continue
+		}
 		id := util.UUIDToString(p.ID)
 		item := map[string]any{"id": id, "title": p.Title, "status": p.Status, "priority": p.Priority, "description": p.Description.String}
 		if p.DueDate.Valid {
@@ -345,12 +401,22 @@ func (h *Handler) matasCreate(r *http.Request, requestID string, title, text str
 		metadata = map[string]json.RawMessage{}
 	}
 	metadata["mcp_request_id"], _ = json.Marshal(util.UUIDToString(rid))
+	creatorType, submission := "member", rid
+	if h.matasViewer(r) {
+		// A reader's question is created by the agent that answers it (MATA-424, decision 4 of
+		// MATA-419): the run is then accountable to the agent's owner instead of taking the
+		// reader's role, and the reader is named only as its sender. The request id is keyed by
+		// the reader, as a member's is by its creator, so readers cannot reach each other's.
+		metadata[matasAskedByKey], _ = json.Marshal(util.UUIDToString(creator))
+		submission = pgtype.UUID{Bytes: uuid.NewSHA1(uuid.NameSpaceURL, []byte("matas:asked-by/"+util.UUIDToString(creator)+"/"+util.UUIDToString(rid))), Valid: true}
+		creatorType, creator = "agent", agent.ID
+	}
 	fireAt := time.Now()
 	result, err := h.IssueService.Create(r.Context(), service.IssueCreateParams{
 		WorkspaceID: ws, Title: title, Description: pgtype.Text{String: text, Valid: true}, Status: status, Priority: "medium",
-		AssigneeType: pgtype.Text{String: "agent", Valid: true}, AssigneeID: agent.ID, CreatorType: "member", CreatorID: creator,
+		AssigneeType: pgtype.Text{String: "agent", Valid: true}, AssigneeID: agent.ID, CreatorType: creatorType, CreatorID: creator,
 		ProjectID: project, AllowDuplicate: true,
-		Submission: &service.IssueSubmission{RequestID: rid, PayloadHash: hex.EncodeToString(digest[:]), Metadata: metadata},
+		Submission: &service.IssueSubmission{RequestID: submission, PayloadHash: hex.EncodeToString(digest[:]), Metadata: metadata},
 	}, service.IssueCreateOpts{Platform: "mcp", AssignedAgentRunFireAt: fireAt, BroadcastPayload: h.mcpIssueBroadcast(r)})
 	if errors.Is(err, service.ErrSubmissionConflict) {
 		return nil, err

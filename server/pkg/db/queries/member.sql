@@ -41,12 +41,14 @@ WHERE id = $1;
 -- starts from this lookup refuses it. A later release can then add a role
 -- and still be rolled back to this one without the old build reading the new
 -- role as a full member, the way builds before guests read 'guest'.
+-- Matas (MATA-424): 'viewer' (MATA-286) is a membership here; the viewer gate
+-- (middleware/viewer.go) keeps it off every route but its allowlist.
 SELECT * FROM member
 WHERE user_id = $1 AND workspace_id = $2
-  AND role IN ('owner', 'admin', 'member', 'guest');
+  AND role IN ('owner', 'admin', 'member', 'guest', 'viewer');
 
 -- name: GetRealtimeMemberships :many
-SELECT m.user_id, m.workspace_id
+SELECT m.user_id, m.workspace_id, m.role
 FROM member m
 JOIN (
     SELECT unnest(sqlc.arg(user_ids)::uuid[]) AS user_id,
@@ -56,6 +58,9 @@ JOIN (
 -- Guests (MUL-9420) get no realtime stream: workspace fanout is not narrowed
 -- to their projects, so a socket that becomes a guest's is closed. Neither
 -- does a role this build does not know (see GetMemberByUserAndWorkspace).
+-- Matas (MATA-424): the caller also filters on role with
+-- middleware.RealtimeAllowed, the one rule for guests and viewers, so the
+-- rule holds if upstream widens this list.
 WHERE m.role IN ('owner', 'admin', 'member');
 
 -- name: CreateMember :one

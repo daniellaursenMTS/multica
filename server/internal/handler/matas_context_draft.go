@@ -280,11 +280,15 @@ func (h *Handler) matasProjectDraft(r *http.Request, ws pgtype.UUID, project db.
 
 	// Not sources: never filled in. Projects with a similar name are the usual candidates.
 	titles := map[string]string{}
+	hidden, err := h.matasHidden(r, ws)
+	if err != nil {
+		return nil, errors.New("could not read project access")
+	}
 	if rows, err := h.DB.Query(r.Context(), `SELECT id, title FROM project WHERE workspace_id = $1`, ws); err == nil {
 		for rows.Next() {
 			var id pgtype.UUID
 			var title string
-			if rows.Scan(&id, &title) == nil {
+			if rows.Scan(&id, &title) == nil && hidden.CanSeeProject(id) {
 				titles[util.UUIDToString(id)] = title
 			}
 		}

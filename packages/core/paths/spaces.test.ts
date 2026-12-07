@@ -30,6 +30,12 @@ describe("spaceForPath", () => {
     [ws.chatSession("c-1"), "chat"],
     [ws.autopilotDetail("ap-1"), "autopilots"],
     [`${ws.settings()}?tab=members`, "settings"],
+    // Matas' pages (MATA-425).
+    [ws.diamonds(), "work"],
+    [`${ws.diamonds()}?project=p-1`, "work"],
+    [ws.capex(), "work"],
+    [ws.team(), "team"],
+    [ws.agentOverview(), "team"],
   ])("maps %s to %s", (path, space) => {
     expect(spaceForPath(path)).toBe(space);
   });

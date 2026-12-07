@@ -33,8 +33,14 @@ const SPACE_BY_SEGMENT: Record<string, AppSpaceId> = {
   issues: "work",
   projects: "work",
   views: "work",
+  // Portfolio moved into Projects; /diamonds only forwards there.
+  diamonds: "work",
+  capex: "work",
   agents: "team",
+  "agent-overview": "team",
   squads: "team",
+  // People; the route kept its old name.
+  team: "team",
   members: "team",
   skills: "team",
   docs: "docs",

@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ROLE_NAME, renameInSpec, usePortfolio, type DiaSpec, type RoleCode, type Row } from "../projects/_portfolio/portfolio";
 import { similarName } from "../projects/_portfolio/person-name";
 
-// Team (admins only): everyone who holds a role in a diamond or stands beside one as a stakeholder,
+// People (admins only; the route is still /team): everyone who holds a role in a diamond or stands beside one as a stakeholder,
 // the projects and roles they hold, and the login they are linked to. Renaming writes the new name
 // into every diamond the person is in, roles and stakeholders alike; the diamond sync then updates
 // roster.json, the hubs' role tables and ROSTER.md.
@@ -137,14 +137,13 @@ export default function TeamPage() {
 
   if (membersLoading) return <div className="p-6"><div className="h-64 animate-pulse rounded-lg bg-muted" /></div>;
   if (!isAdmin) {
-    return <div className="p-6 text-sm text-muted-foreground">Team er kun for administratorer af workspacet.</div>;
+    return <div className="p-6 text-sm text-muted-foreground">People er kun for administratorer af workspacet.</div>;
   }
   return (
     <div className="h-full min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
-          <AppLink href={p.projects()} className="self-start text-sm text-muted-foreground hover:text-foreground">← Projekter</AppLink>
-          <h1 className="text-lg font-semibold">Team</h1>
+          <h1 className="text-lg font-semibold">People</h1>
           <p className="text-sm text-muted-foreground">
             Alle med en rolle i en diamant eller som stakeholder ved siden af den. Et nyt navn skrives i alle personens diamanter, både roller og stakeholders,
             og følger med til hub, status og projekt-chat inden for et minut.

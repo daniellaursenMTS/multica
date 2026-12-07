@@ -541,6 +541,32 @@ describe("SearchCommand", () => {
       expect(screen.queryByText("Inbox")).not.toBeInTheDocument();
     });
 
+    // Matas' pages keep the Danish and English words they were found by before
+    // they moved into the rail's panels (MATA-425).
+    it.each([
+      ["people", "team"],
+      ["team", "team"],
+      ["personer", "team"],
+      ["capex", "capex"],
+      ["forbrug", "capex"],
+      ["overblik", "agentOverview"],
+      ["portefølje", "diamonds"],
+    ])("finds a Matas page on %s", async (query, key) => {
+      const user = userEvent.setup();
+      renderSearch();
+      await user.type(input(), query);
+      await waitFor(() => expect(renderedValues()).toContain(`page:${key}`));
+    });
+
+    it("opens People, still at /team, from its old Danish name", async () => {
+      const user = userEvent.setup();
+      renderSearch();
+      await user.type(input(), "personer");
+      await user.click(await screen.findByText("People"));
+
+      expect(mockPush).toHaveBeenCalledWith("/ws-test/team");
+    });
+
     it("navigates to a page whose label differs from its route segment", async () => {
       const user = userEvent.setup();
       renderSearch();

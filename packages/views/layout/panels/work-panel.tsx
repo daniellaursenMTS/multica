@@ -21,6 +21,7 @@ import { useIssueViewActions } from "../../issue-views/use-view-actions";
 import { useT } from "../../i18n";
 import { PanelBody, PanelHeader, isPathWithin } from "../panel-nav";
 import { INBOX_LIST, InboxSection, useInboxSectionRows } from "./inbox-section";
+import { CapexLink, IntakeShortcut } from "./matas-links";
 import { PinnedSection, usePanelPins } from "./pinned-section";
 import { useKeptActiveItem } from "./sidebar-tree";
 import { ProjectsSection, useIssueInTree } from "./work-tree";
@@ -234,6 +235,7 @@ export function WorkPanel() {
           through the React tree, and must not reach rememberClickedIssue. */}
       <IssueContextMenuProvider variant="sidebar">
         <PanelBody onClickCapture={rememberClickedIssue} onAuxClickCapture={rememberClickedIssue}>
+          <IntakeShortcut />
           {wsId && <PinnedSection pins={pins} wsId={wsId} />}
 
           {wsId && (
@@ -270,6 +272,7 @@ export function WorkPanel() {
               locatedSource={locatedSource}
             />
           )}
+          <CapexLink />
         </PanelBody>
       </IssueContextMenuProvider>
     </>

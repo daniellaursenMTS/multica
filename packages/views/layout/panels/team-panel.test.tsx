@@ -3,10 +3,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentTaskSnapshotOptions } from "@multica/core/agents";
 import { api } from "@multica/core/api";
-import { createAuthStore, registerAuthStore } from "@multica/core/auth";
+import { createAuthStore, registerAuthStore, useAuthStore } from "@multica/core/auth";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
 import { runtimeListOptions } from "@multica/core/runtimes/queries";
-import type { Agent, AgentRuntime, AgentTask } from "@multica/core/types";
+import type { Agent, AgentRuntime, AgentTask, MemberRole, MemberWithUser, User } from "@multica/core/types";
 import { useSidebarTreeStore } from "@multica/core/issues/stores/sidebar-tree-store";
 import {
   agentListOptions,
@@ -338,5 +338,44 @@ describe("TeamPanel runtime badge", () => {
 
     expect(screen.getByRole("link", { name: "Runtimes" })).toBeInTheDocument();
     expect(screen.queryByText(/online|offline/)).not.toBeInTheDocument();
+  });
+});
+
+describe("TeamPanel Matas links", () => {
+  const rowsIn = (section: string) =>
+    within(screen.getByRole("region", { name: section }))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+
+  function renderAs(role: MemberRole, path = "/acme/agents") {
+    useAuthStore.setState({ user: { id: "u1" } as User });
+    qc.setQueryData(memberListOptions(WS).queryKey, [{ user_id: "u1", role, name: "Daniel" } as MemberWithUser]);
+    adapter.pathname = path;
+    return renderPanel([]);
+  }
+
+  afterEach(() => {
+    adapter.pathname = "/acme/runtimes";
+  });
+
+  it("lists Overview right under the agents, for every member", () => {
+    renderAs("member");
+    expect(rowsIn("Agents")).toEqual(["All agents", "My agents", "Overview"]);
+  });
+
+  it("lights Overview on its page without lighting All agents", () => {
+    renderAs("member", "/acme/agent-overview");
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("link", { name: /All agents/ })).toHaveAttribute("data-active", "false");
+  });
+
+  it("lists People after the members for an admin", () => {
+    renderAs("admin");
+    expect(rowsIn("Squads & members").at(-1)).toBe("People");
+  });
+
+  it("hides People from a member", () => {
+    renderAs("member");
+    expect(screen.queryByRole("link", { name: "People" })).toBeNull();
   });
 });

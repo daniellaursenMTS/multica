@@ -27,6 +27,7 @@ import { shouldOpenRowMenu, useRowMenu } from "../../common/point-menu";
 import { CollectionRowContext } from "../collection-list/row-context";
 import { availabilityConfig } from "../../agents/presence";
 import { useLocale, useT } from "../../i18n";
+import { AgentOverviewLink, PeopleLink } from "./matas-links";
 import { buildAppDirectory } from "../../apps/lib/directory";
 import { useComposioAvailable } from "../../common/use-composio-available";
 import { useViewerAppsOverview } from "../../common/use-viewer-apps-overview";
@@ -559,6 +560,7 @@ export function TeamPanel() {
               trailing={<PanelCount value={mineCount} />}
               onNavigate={() => setAgentsScope("mine")}
             />
+            <AgentOverviewLink />
           </PanelList>
         </PanelSection>
 
@@ -590,6 +592,7 @@ export function TeamPanel() {
                 </span>
               }
             />
+            <PeopleLink />
           </PanelList>
         </PanelSection>
 

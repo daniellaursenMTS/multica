@@ -22,10 +22,12 @@ import { spaceForPath } from "@multica/core/paths";
 import { pinListOptions } from "@multica/core/pins/queries";
 import { projectListOptions } from "@multica/core/projects/queries";
 import type {
+  Agent,
   InboxItem,
   Issue,
   IssueTableRowsRequest,
   IssueTableRowsResponse,
+  MemberWithUser,
   PinnedItem,
   Project,
 } from "@multica/core/types";
@@ -33,7 +35,12 @@ import { renderWithI18n } from "../../test/i18n";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { KeptRowsRelease, WorkPanel } from "./work-panel";
 
-const apiMock = vi.hoisted(() => ({ listIssueTableRows: vi.fn(), getIssue: vi.fn() }));
+const apiMock = vi.hoisted(() => ({
+  listIssueTableRows: vi.fn(),
+  getIssue: vi.fn(),
+  listAgents: vi.fn(),
+  listMembers: vi.fn(),
+}));
 const actions = vi.hoisted(() => ({
   sidebar: {
     items: [
@@ -276,6 +283,8 @@ beforeEach(() => {
   } as unknown as IssueTableRowsResponse);
   // The issue page never finishes loading, so the panel cannot lean on it.
   apiMock.getIssue.mockReturnValue(new Promise<Issue>(() => {}));
+  apiMock.listAgents.mockResolvedValue([]);
+  apiMock.listMembers.mockResolvedValue([{ user_id: "u1", role: "member" } as MemberWithUser]);
 });
 
 function inboxItem(issue: Issue): InboxItem {
@@ -318,6 +327,32 @@ describe("WorkPanel sections", () => {
     renderPanel("/acme/my-issues", [], [PROJECT]);
     expect(labels()[0]).toBe("Inbox");
     expect(sections()[0]!.parentElement!.firstElementChild).toBe(sections()[0]);
+  });
+});
+
+describe("WorkPanel Matas links", () => {
+  const body = () => document.querySelector("[data-mc='panel-section']")!.parentElement!;
+  const sectionLabel = (el: Element | null | undefined) => el?.querySelector("h3")?.textContent;
+
+  it("puts Intake above every section and Capex right under the projects", async () => {
+    apiMock.listAgents.mockResolvedValue([{ id: "agent-intake", name: "Mrs.Intake", archived_at: null } as Agent]);
+    apiMock.listMembers.mockResolvedValue([{ user_id: "u1", role: "admin" } as MemberWithUser]);
+    renderPanel("/acme/capex", [PIN], [PROJECT]);
+    await screen.findByRole("link", { name: "Intake" });
+    await screen.findByRole("link", { name: "Capex" });
+    const rows = Array.from(body().children);
+    expect(rows[0]).toHaveAttribute("data-matas-link", "intake");
+    expect(sectionLabel(rows[1])).toBe("Pinned");
+    const capex = rows.findIndex((row) => row.getAttribute("data-matas-link") === "capex");
+    expect(sectionLabel(rows[capex - 1])).toBe("Projects");
+    expect(screen.getByRole("link", { name: "Capex" })).toHaveAttribute("data-active", "true");
+  });
+
+  it("shows a member neither Capex nor Intake without the intake agent", async () => {
+    renderPanel("/acme/my-issues", [], [PROJECT]);
+    await waitFor(() => expect(apiMock.listMembers).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: "Capex" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Intake" })).toBeNull();
   });
 });
 

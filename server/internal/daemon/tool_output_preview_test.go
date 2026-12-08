@@ -46,6 +46,38 @@ func TestToolOutputPreview(t *testing.T) {
 	}
 }
 
+// A picture an agent opens must not reach the run log, not even the part that
+// would fit the budget (MATA-452).
+func TestToolOutputPreviewOmitsInlineBinary(t *testing.T) {
+	t.Parallel()
+	png := strings.Repeat("iVBORw0KGgoAAAANSUhEUgAA", 1000) + "=="
+	tests := []struct {
+		name, input, want string
+		wantTruncated     bool
+	}{
+		{"claude image block",
+			`[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + png + `"}}]`,
+			`[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"[binary omitted]"}}]`, true},
+		{"mcp blob resource",
+			`{"type":"resource","resource":{"uri":"remarkableimg:///a.png","mimeType":"image/png","blob": "` + png + `"}}`,
+			`{"type":"resource","resource":{"uri":"remarkableimg:///a.png","mimeType":"image/png","blob": "[binary omitted]"}}`, true},
+		{"data uri", "src=data:image/png;base64," + png + " end", "src=[binary omitted] end", true},
+		{"short data value stays", `{"data":"abc123"}`, `{"data":"abc123"}`, false},
+		{"long text without a data field stays", strings.Repeat("a", 4000), strings.Repeat("a", 4000), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, truncated := toolOutputPreview(tt.input)
+			if got != tt.want {
+				t.Fatalf("preview = %.200q, want %.200q", got, tt.want)
+			}
+			if truncated != tt.wantTruncated {
+				t.Fatalf("truncated=%v, want %v: an omitted payload is bytes the record does not hold", truncated, tt.wantTruncated)
+			}
+		})
+	}
+}
+
 func TestToolOutputPreviewRuneBoundaries(t *testing.T) {
 	t.Parallel()
 	// Include every cut inside 2-, 3-, and 4-byte runes, plus both exact

@@ -429,7 +429,7 @@ func (s *IssueService) Create(ctx context.Context, p IssueCreateParams, opts Iss
 			return IssueCreateResult{}, err
 		}
 		for key, value := range metadata {
-			issue, err = qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value})
+			issue, err = setScalarMetadataKey(ctx, qtx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value})
 			if err != nil {
 				return IssueCreateResult{}, fmt.Errorf("set submission metadata: %w", err)
 			}

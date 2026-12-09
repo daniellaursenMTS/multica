@@ -217,7 +217,7 @@ func (h *Handler) mcpSynergyCheck(r *http.Request, raw json.RawMessage) (any, er
 // for the rest only the project, how many items matched and whom to ask.
 func (h *Handler) matasSynergy(r *http.Request, ws pgtype.UUID, scope []matasMemoryProject, about *matasMemoryProject, idea, since, until string, limit int) (map[string]any, error) {
 	// Terms: the idea's own words, plus any term from a readable project's context that the idea
-	// names as a whole (e.g. «Knowledge Hub»).
+	// names as a whole (e.g. «Matas Intelligence»).
 	terms := matasIdeaTerms(idea)
 	contextTerms := []string{}
 	lowerIdea := strings.ToLower(idea)
@@ -444,7 +444,7 @@ func (h *Handler) matasSynergy(r *http.Request, ws pgtype.UUID, scope []matasMem
 		rec = append(rec, fmt.Sprintf("%d projects you may not read also match; ask their owners (see withheld).", len(withheld)))
 	}
 	if len(trail.Used) == 0 && len(withheld) == 0 {
-		trail.miss("anything similar in the projects you may read", "Knowledge Hub (multica_ask_project)")
+		trail.miss("anything similar in the projects you may read", "Matas Intelligence (multica_ask_project)")
 		rec = append(rec, "Nothing similar found in what you may read. Say that the check only covers shared projects and words in common.")
 	}
 	trail.settle(best >= 2 && len(withheld) == 0, strings.Join(rec, " "))

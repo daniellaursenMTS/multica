@@ -145,7 +145,7 @@ func (h *Handler) IncomingMCP(w http.ResponseWriter, r *http.Request) {
 			mcpRPCError(w, msg.ID, -32602, "invalid tool call")
 			return
 		}
-		// A reader (workspace role viewer, MATA-286) may call only the read tools and ask Knowledge Hub.
+		// A reader (workspace role viewer, MATA-286) may call only the read tools and ask Matas Intelligence.
 		if !matasViewerTool[p.Name] && h.matasViewer(r) {
 			mcpRPCResult(w, msg.ID, map[string]any{"isError": true, "content": []any{map[string]string{"type": "text", "text": "readers (workspace role viewer) may only use the read tools and multica_ask_project"}}})
 			return

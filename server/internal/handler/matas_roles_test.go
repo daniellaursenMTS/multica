@@ -261,7 +261,7 @@ func TestMatasProjectLeadAndViewer(t *testing.T) {
 		t.Errorf("lead confirmed without the right: %d", got)
 	}
 
-	// A viewer: only the read tools and Knowledge Hub; writing tools are refused in the dispatcher.
+	// A viewer: only the read tools and Matas Intelligence; writing tools are refused in the dispatcher.
 	for _, tool := range []string{"multica_add_project_update", "multica_create_task", "multica_propose_project_context", "multica_submit_issue", "multica_report_usage", "multica_list_agents"} {
 		if result := call(viewer, tool, map[string]any{}); result["isError"] != true || !strings.Contains(fmt.Sprint(result["content"]), "readers") {
 			t.Errorf("viewer called %s: %v", tool, result)

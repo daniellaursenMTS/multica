@@ -26,7 +26,7 @@ import (
 // with none it says nothing. Either way syn_checked records that the check ran, so it runs once.
 //
 // The comment can be read by every member, so content comes only from projects shared in full
-// with Knowledge Hub; any other project is named by its number and whom to ask, as in withheld.
+// with Matas Intelligence; any other project is named by its number and whom to ask, as in withheld.
 
 const (
 	matasSynergyCheckedKey = "syn_checked"
@@ -285,13 +285,13 @@ func matasSynergyComment(project string, result map[string]any) string {
 		}
 	}
 	if withheld, _ := result["withheld"].([]any); len(withheld) > 0 {
-		b.WriteString("\n**Ikke delt med Knowledge Hub** (kun nummer og hvem man spørger)\n")
+		b.WriteString("\n**Ikke delt med Matas Intelligence** (kun nummer og hvem man spørger)\n")
 		for _, x := range withheld {
 			w := x.(map[string]any)
 			fmt.Fprintf(&b, "- %s: %v fund. Spørg %s\n", matasProjectRefDA(w["project"], false), w["matching"], matasAskDA(w["ask"]))
 		}
 	}
 	fmt.Fprintf(&b, "\nSikkerhed: %s. Tjekket ser kun efter fælles ord i projekters navn, beskrivelse og kontekst, opgaver og projekthukommelsen. "+
-		"Indhold kommer kun fra projekter, der er delt helt med Knowledge Hub.\n", matasConfidenceDA(result["confidence"]))
+		"Indhold kommer kun fra projekter, der er delt helt med Matas Intelligence.\n", matasConfidenceDA(result["confidence"]))
 	return b.String()
 }

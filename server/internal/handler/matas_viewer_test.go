@@ -28,7 +28,7 @@ func TestMatasViewerQuestionRunsForTheAgent(t *testing.T) {
 	other := dbfx.User(t, "Viggo", "ask-viewer2-"+tag+"@matas.test")
 	dbfx.Member(t, testWorkspaceID, other, "viewer")
 	runtime := dbfx.Runtime(t, "Ask fixture "+tag)
-	// Knowledge Hub is open to the whole workspace, as it is live.
+	// Matas Intelligence is open to the whole workspace, as it is live.
 	agent := dbfx.Agent(t, matasKnowledgeAgent, runtime, testutil.Cols{"permission_mode": "public_to"})
 	dbfx.Insert(t, "agent_invocation_target", testutil.Cols{"agent_id": agent, "target_type": "workspace", "target_id": testWorkspaceID})
 	dbfx.Cleanup(t, `DELETE FROM agent_task_queue WHERE agent_id = $1`, agent)
@@ -244,7 +244,7 @@ func TestMatasReaderQuestionRunSeesOnlyTheReadersProjects(t *testing.T) {
 	dbfx.Cleanup(t, `DELETE FROM project_member WHERE project_id = $1`, project)
 
 	// The question as multica_ask_project leaves it: created by the agent, accountable to its owner.
-	agent := dbfx.Agent(t, "Knowledge Hub "+tag, testRuntimeID)
+	agent := dbfx.Agent(t, "Matas Intelligence "+tag, testRuntimeID)
 	question := dbfx.Issue(t, "Spørgsmål: "+tag, testutil.Cols{"creator_type": "agent", "creator_id": agent,
 		"assignee_type": "agent", "assignee_id": agent, "number": f.number(), "metadata": `{"` + matasAskedByKey + `": "` + reader + `"}`})
 	task := dbfx.Task(t, agent, testutil.Cols{"runtime_id": testRuntimeID, "issue_id": question, "status": "running", "accountable_user_id": testUserID})

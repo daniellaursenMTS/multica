@@ -28,11 +28,11 @@ import (
 // REST API.
 //
 // What a project shares follows its owners' choice (kh_share on the intake issue): an approved
-// summary is returned as it stands; a whole shared hub is answered by the Knowledge Hub agent,
+// summary is returned as it stands; a whole shared hub is answered by the Matas Intelligence agent,
 // which only reads what owners shared. Raw updates and GDPR material are never returned.
 
 const (
-	matasKnowledgeAgent    = "Knowledge Hub"
+	matasKnowledgeAgent    = "Matas Intelligence"
 	matasOrchestratorAgent = "Orchestrator"
 )
 
@@ -46,10 +46,10 @@ func matasMCPTools() []any {
 	ro := map[string]any{"readOnlyHint": true, "openWorldHint": false}
 	rw := map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
 	return append([]any{
-		map[string]any{"name": "multica_list_projects", "description": "List Matas projects: project number (Capex number and a sequence, e.g. 1004-2; only projects with a Capex have one), status, priority, dates, portfolio fields (WOF score etc.), the diamond's four roles with who holds them and whether each has updated recently, the project lead (who owns the project and keeps it and its diamond current; not a diamond role), stakeholders outside the diamond with their titles, and what the owners share with Knowledge Hub.", "inputSchema": obj([]string{}, map[string]any{}), "annotations": ro},
+		map[string]any{"name": "multica_list_projects", "description": "List Matas projects: project number (Capex number and a sequence, e.g. 1004-2; only projects with a Capex have one), status, priority, dates, portfolio fields (WOF score etc.), the diamond's four roles with who holds them and whether each has updated recently, the project lead (who owns the project and keeps it and its diamond current; not a diamond role), stakeholders outside the diamond with their titles, and what the owners share with Matas Intelligence.", "inputSchema": obj([]string{}, map[string]any{}), "annotations": ro},
 		map[string]any{"name": "multica_list_agents", "description": "List the agents a task can be given to, with what each does.", "inputSchema": obj([]string{}, map[string]any{}), "annotations": ro},
 		map[string]any{"name": "multica_project_summary", "description": "Get what a project's owners chose to share: their approved summary, or a note that the whole project hub is shared (then use multica_ask_project) or that nothing is shared.", "inputSchema": obj([]string{"project_id"}, map[string]any{"project_id": str("Project UUID or project number (e.g. 1004-2) from multica_list_projects.")}), "annotations": ro},
-		map[string]any{"name": "multica_ask_project", "description": "Ask the Knowledge Hub agent a question. It answers from Matas' own sources and from projects only as far as their owners share them. Asynchronous: poll multica_get_issue with the returned id; the answer appears there as `answer` within a few minutes.", "inputSchema": obj([]string{"request_id", "question"}, map[string]any{"request_id": str("Stable UUID for this question; reuse it to retry."), "question": str("The question, 1–4000 characters."), "project_id": str("Optional project the question is about: its UUID or its project number, e.g. 1004-2.")}), "annotations": rw},
+		map[string]any{"name": "multica_ask_project", "description": "Ask the Matas Intelligence agent a question. It answers from Matas' own sources and from projects only as far as their owners share them. Asynchronous: poll multica_get_issue with the returned id; the answer appears there as `answer` within a few minutes.", "inputSchema": obj([]string{"request_id", "question"}, map[string]any{"request_id": str("Stable UUID for this question; reuse it to retry."), "question": str("The question, 1–4000 characters."), "project_id": str("Optional project the question is about: its UUID or its project number, e.g. 1004-2.")}), "annotations": rw},
 		map[string]any{"name": "multica_add_project_update", "description": "Send an update about a project (a status, decision, risk) from someone in its diamond or its project lead. It is screened by the GDPR gate before anything reaches the project hub, exactly like the project page's Add update.", "inputSchema": obj([]string{"request_id", "project_id", "speaker", "text"}, map[string]any{"request_id": str("Stable UUID for this update; reuse it to retry."), "project_id": str("Project UUID or project number (e.g. 1004-2); the project must have a diamond."), "speaker": str("Who gave the update, as named in the project's diamond."), "text": str("The update, 1–20000 characters."), "date": str("Day the update was given, YYYY-MM-DD; default today."), "source": map[string]any{"type": "string", "enum": []string{"mcp", "interview"}, "description": "interview when the update comes from an interview (multica_interview_brief) the person approved; default mcp. Hub-skriver records it as the posts' origin."}}), "annotations": rw},
 		map[string]any{"name": "multica_create_task", "description": "Create a task in a project and give it to an agent (see multica_list_agents). Poll multica_get_issue for status; the agent's latest reply appears as `answer`.", "inputSchema": obj([]string{"request_id", "project_id", "title", "agent"}, map[string]any{"request_id": str("Stable UUID for this task; reuse it to retry."), "project_id": str("Project UUID or project number, e.g. 1004-2."), "title": str("Task title, 1–200 characters."), "description": str("What to do, the background and what done looks like."), "agent": str("Agent name or UUID."), "start": map[string]any{"type": "boolean", "description": "Start the agent now (default true). False parks the task in backlog."}}), "annotations": rw},
 		map[string]any{"name": "multica_project_context", "description": "Get a project's context before acting on it: goals, priorities, milestones, who decides what per area (business, product, platform, technical, steerco), the sources that count and similar-looking ones that do not, known risks to watch for and the project's own terms, plus its diamond. stale is true when nobody has changed it for 30 days. Pass project_id \"portfolio\" for the portfolio's context.", "inputSchema": obj([]string{"project_id"}, map[string]any{"project_id": str("Project UUID, project number (e.g. 1004-2), or \"portfolio\".")}), "annotations": ro},
@@ -60,7 +60,7 @@ func matasMCPTools() []any {
 }
 
 // matasViewerTool are the MCP tools a reader (workspace role viewer, MATA-286) may call: the read
-// tools, which already follow what owners share, and a question to Knowledge Hub, whose answer
+// tools, which already follow what owners share, and a question to Matas Intelligence, whose answer
 // they read through multica_get_issue on their own questions only.
 var matasViewerTool = map[string]bool{
 	"multica_list_projects": true, "multica_project_summary": true, "multica_project_context": true,
@@ -395,7 +395,7 @@ func (h *Handler) mcpProjectSummary(r *http.Request, raw json.RawMessage) (any, 
 	out := map[string]any{"project": project.Title, "shared": "none"}
 	// Only a choice the sync has applied counts: a pending or refused one shares nothing yet.
 	if raw2 == "" || raw2 != metaString(m, "kh_synced") {
-		out["note"] = "The owners have not shared this project with Knowledge Hub."
+		out["note"] = "The owners have not shared this project with Matas Intelligence."
 		return out, nil
 	}
 	out["shared"] = ks.Mode
@@ -406,7 +406,7 @@ func (h *Handler) mcpProjectSummary(r *http.Request, raw json.RawMessage) (any, 
 	case "full":
 		out["note"] = "The whole project hub is shared. Use multica_ask_project with this project_id for answers from it."
 	default:
-		out["note"] = "The owners have not shared this project with Knowledge Hub."
+		out["note"] = "The owners have not shared this project with Matas Intelligence."
 	}
 	return out, nil
 }

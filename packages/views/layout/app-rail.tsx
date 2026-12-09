@@ -30,6 +30,7 @@ import {
 import { useMarkAllInboxRead } from "@multica/core/inbox/mutations";
 import { useInboxSnoozeWake } from "@multica/core/inbox/use-snooze-wake";
 import { useSidebarTreeStore } from "@multica/core/issues/stores/sidebar-tree-store";
+import { HIDDEN_RAIL_SPACES } from "../common/matas-hidden-features";
 import { resolveRailOrder, useRailOrderStore } from "@multica/core/navigation";
 import { useIsGuest } from "@multica/core/permissions";
 import {
@@ -403,7 +404,10 @@ export function AppRail({
   const settingsPeek = usePeekHandlers("settings", space === "settings");
   const savedOrder = useRailOrderStore((s) => s.order);
   const setOrder = useRailOrderStore((s) => s.setOrder);
-  const order = useMemo(() => resolveRailOrder(savedOrder), [savedOrder]);
+  const order = useMemo(
+    () => resolveRailOrder(savedOrder).filter((id) => !HIDDEN_RAIL_SPACES.has(id)),
+    [savedOrder],
+  );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const { arm: armClickGuard, release: releaseClickGuard } = useDragClickGuard();
 

@@ -5,6 +5,7 @@ import { useAuthStore } from "@multica/core/auth";
 import { useConfigStore } from "@multica/core/config";
 import { createLogger } from "@multica/core/logger";
 import { markWhatsNewSeen, unreadReleases, visibleReleases } from "@multica/core/whats-new";
+import { HIDDEN_WHATS_NEW_HIGHLIGHT_IDS } from "../common/matas-hidden-features";
 import { WHATS_NEW_RELEASES, type WhatsNewRelease } from "./releases";
 
 const logger = createLogger("whats-new");
@@ -14,7 +15,16 @@ export function useWhatsNew(releases: readonly WhatsNewRelease[] = WHATS_NEW_REL
   const serverVersion = useConfigStore((s) => s.serverVersion);
 
   const visible = useMemo(
-    () => visibleReleases(releases.filter((r) => r.highlights.length > 0), serverVersion),
+    () =>
+      visibleReleases(
+        releases
+          .map((r) => ({
+            ...r,
+            highlights: r.highlights.filter((h) => !HIDDEN_WHATS_NEW_HIGHLIGHT_IDS.has(h.id)),
+          }))
+          .filter((r) => r.highlights.length > 0),
+        serverVersion,
+      ),
     [releases, serverVersion],
   );
   const unread = useMemo(() => unreadReleases(visible, user), [visible, user]);

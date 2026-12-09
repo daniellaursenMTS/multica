@@ -104,4 +104,15 @@ func TestMatasProjectContextDiamondMeta(t *testing.T) {
 	if r := call(outsider, "DS"+f.tag+"-3"); r["isError"] != true || r["_meta"] != nil {
 		t.Fatalf("outsider: %v", r)
 	}
+	// The drawing is back in place, so only the reader's missing share can be why there is none.
+	if err := os.WriteFile(filepath.Join(dir, "med-tegning.svg"), []byte(testDiamondSVG), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A reader the owners have not shared the project with gets the same result as before, no drawing.
+	reader := dbfx.User(t, "Vera", "diamond-viewer-"+f.tag+"@matas.test")
+	dbfx.Member(t, testWorkspaceID, reader, "viewer")
+	r := call(reader, withNumber)
+	if r["isError"] == true || r["_meta"] != nil || r["structuredContent"].(map[string]any)["shared"] != "none" {
+		t.Fatalf("reader of an unshared project: %v", r)
+	}
 }

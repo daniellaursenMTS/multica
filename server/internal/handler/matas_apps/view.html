@@ -148,6 +148,8 @@
       list("Prioriteter", c.priorities, true);
       if (c.milestones && c.milestones.length) out.push({ c: "section", title: "Milepæle", children: [{ c: "facts", rows: c.milestones.map((m) => [day(m.date), m.what]) }] });
       if (c.decision_rights && Object.keys(c.decision_rights).length) out.push({ c: "section", title: "Hvem afgør hvad", children: [{ c: "facts", rows: Object.entries(c.decision_rights).map(([a, who]) => [AREA[a] || a, who]) }] });
+      // A project without a diamond (or an archived one) says so, as the Diamant tab does; a reader who got only a summary does not.
+      if (!d.diamond && d.scope === "project" && !d.shared) out.push({ c: "section", title: "Diamanten", children: [{ c: "notice", text: "Diagrammet tegnes, når diamanten er synkroniseret." }] });
       if (d.diamond) {
         // The drawing comes in the result's _meta (MATA-289), never in the data the model reads.
         const svg = meta && meta["matas/diamondSvg"];

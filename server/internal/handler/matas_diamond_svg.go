@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -65,12 +66,11 @@ func matasDiamondSVG(number string) string {
 		return ""
 	}
 	defer f.Close()
-	buf := make([]byte, matasDiamondMaxBytes+1)
-	n, _ := f.Read(buf)
-	if n == 0 || n > matasDiamondMaxBytes {
+	buf, err := io.ReadAll(io.LimitReader(f, matasDiamondMaxBytes+1))
+	if err != nil || len(buf) == 0 || len(buf) > matasDiamondMaxBytes {
 		return ""
 	}
-	svg := strings.TrimSpace(string(buf[:n]))
+	svg := strings.TrimSpace(string(buf))
 	if !strings.HasPrefix(svg, "<svg") && !strings.HasPrefix(svg, "<?xml") {
 		return ""
 	}
@@ -82,7 +82,9 @@ func matasDiamondSVG(number string) string {
 // access to the project is already checked.
 func matasProjectContextMeta(result any) map[string]any {
 	m, ok := result.(map[string]any)
-	if !ok || m["scope"] != "project" || m["diamond"] == nil {
+	// The drawing shows more than the roles (description, status texts, post counts), so a reader
+	// who was not given the whole project (the result has "shared") gets none.
+	if !ok || m["scope"] != "project" || m["diamond"] == nil || m["shared"] != nil {
 		return nil
 	}
 	project, _ := m["project"].(map[string]any)

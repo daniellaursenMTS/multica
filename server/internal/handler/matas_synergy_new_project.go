@@ -92,8 +92,11 @@ func (h *Handler) matasSynergyOnNewDiamond(r *http.Request, issue db.Issue, key 
 		marker["comment_id"] = comment
 		marker["notified"] = h.matasSynergyNotify(r, issue, m, project.Title, found, result["confidence"], comment)
 	}
-	value, _ := json.Marshal(marker)
-	updated, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{
+	// Stored as a string holding the JSON, like dia_synced_spec: the web client only accepts
+	// text, number or bool as a metadata value, and one object empties every issue list it is in.
+	markerJSON, _ := json.Marshal(marker)
+	value, _ := json.Marshal(string(markerJSON))
+	updated, err := setIssueMetadataScalar(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{
 		ID: issue.ID, WorkspaceID: issue.WorkspaceID, Key: matasSynergyCheckedKey, Value: value,
 	})
 	if err != nil {

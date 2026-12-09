@@ -423,7 +423,7 @@ func (h *Handler) mcpReportUsage(r *http.Request, raw json.RawMessage) (any, err
 	qtx := h.Queries.WithTx(tx)
 	var updated db.Issue
 	for _, k := range []string{"capex_usage_id", "capex_usage_data", "capex_usage_source", "capex_usage_reporter", "capex_usage_reported_at", "capex_usage_request_id", "capex_usage"} {
-		updated, err = qtx.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issueID, WorkspaceID: ws, Key: k, Value: metadata[k]})
+		updated, err = setIssueMetadataScalar(r.Context(), qtx, db.SetIssueMetadataKeyParams{ID: issueID, WorkspaceID: ws, Key: k, Value: metadata[k]})
 		if err != nil {
 			return nil, errors.New("Multica could not accept this; retry with the same request_id")
 		}

@@ -437,7 +437,7 @@ func (h *Handler) ConfirmProjectDecision(w http.ResponseWriter, r *http.Request)
 	record, _ := json.Marshal(matasMemConfirm{Post: post.ID, Action: req.Action, Rev: post.Rev, UserID: util.UUIDToString(member),
 		Email: strings.ToLower(strings.TrimSpace(user.Email)), Name: holder.Name, Role: holder.Role, At: time.Now().UTC().Format(time.RFC3339)})
 	value, _ := json.Marshal(string(record))
-	updated, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: key, Value: value})
+	updated, err := setIssueMetadataScalar(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: key, Value: value})
 	if err != nil {
 		if isCheckViolation(err) {
 			writeError(w, http.StatusConflict, "the issue that holds confirmations has no room left (8KB metadata limit); a person must make room")

@@ -141,6 +141,16 @@ func TestMatasSynergyOnNewDiamond(t *testing.T) {
 		_ = json.NewDecoder(w.Body).Decode(&resp)
 		return w.Code, resp.Metadata
 	}
+	// syn_checked is a string holding the JSON (MATA-481); the web client rejects an object.
+	syn := func(v any) map[string]any {
+		s, ok := v.(string)
+		if !ok {
+			return nil
+		}
+		var m map[string]any
+		_ = json.Unmarshal([]byte(s), &m)
+		return m
+	}
 	comments := func(issue string) []string {
 		var out []string
 		dbfx.QueryRow(t, `SELECT coalesce(array_agg(content), '{}') FROM comment WHERE issue_id = $1`, issue).Scan(&out)
@@ -157,7 +167,7 @@ func TestMatasSynergyOnNewDiamond(t *testing.T) {
 	f.issue(project, "Videotransskribering pilot "+tag, "todo")
 	intake := intakeOf(project)
 	code, meta := set(intake, "dia_synced_spec", `"{}"`)
-	checked, _ := meta[matasSynergyCheckedKey].(map[string]any)
+	checked := syn(meta[matasSynergyCheckedKey])
 	if code != 200 || checked == nil || checked["found"].(float64) < 3 || checked["notified"] != float64(1) {
 		t.Fatalf("syn_checked %d %v", code, meta[matasSynergyCheckedKey])
 	}
@@ -180,12 +190,29 @@ func TestMatasSynergyOnNewDiamond(t *testing.T) {
 		t.Fatalf("inbox items %d", n)
 	}
 
+	var typ string
+	dbfx.QueryRow(t, `SELECT jsonb_typeof(metadata->'syn_checked') FROM issue WHERE id = $1`, intake).Scan(&typ)
+	if typ != "string" {
+		t.Fatalf("syn_checked is stored as %q, want string", typ)
+	}
+
 	// Once only: the sync setting the marker again, or anyone setting syn_checked, adds nothing.
 	if code, _ := set(intake, "dia_synced_spec", `"{\"v\":2}"`); code != 200 || len(comments(intake)) != 1 || inbox(intake) != 1 {
 		t.Fatalf("second sync %d: %d comments, %d inbox", code, len(comments(intake)), inbox(intake))
 	}
 	if code, _ := set(intake, matasSynergyCheckedKey, `"x"`); code != http.StatusBadRequest {
 		t.Fatalf("set syn_checked: %d", code)
+	}
+
+	// A marker in the old object form (MATA-347 before MATA-481) also stops the check.
+	legacy := dbfx.Project(t, "Videotransskribering legacy "+tag)
+	legacySpec, _ := json.Marshal(map[string]any{"name": "Videotransskribering", "roles": map[string]any{"po": map[string]any{"person": "Olivia", "email": ownerEmail}}})
+	legacyRaw, _ := json.Marshal(map[string]any{"pf_intake": true, "dia_spec": string(legacySpec), "syn_checked": map[string]any{"found": 0}})
+	legacyIntake := dbfx.Issue(t, "Intake — legacy", testutil.Cols{"status": "done", "project_id": legacy, "number": f.number(), "metadata": string(legacyRaw)})
+	dbfx.Cleanup(t, `DELETE FROM issue WHERE project_id = $1`, legacy)
+	set(legacyIntake, "dia_synced_spec", `"{}"`)
+	if n := len(comments(legacyIntake)); n != 0 {
+		t.Fatalf("legacy marker: %d comments, want the check not to run", n)
 	}
 
 	// Nothing like it: the check is recorded, and no one hears about it.
@@ -195,7 +222,7 @@ func TestMatasSynergyOnNewDiamond(t *testing.T) {
 	loneIntake := dbfx.Issue(t, "Intake — Kvantelager", testutil.Cols{"status": "done", "project_id": lone, "number": f.number(), "metadata": string(raw)})
 	dbfx.Cleanup(t, `DELETE FROM issue WHERE project_id = $1`, lone)
 	_, meta = set(loneIntake, "dia_synced_spec", `"{}"`)
-	if checked, _ := meta[matasSynergyCheckedKey].(map[string]any); checked == nil || checked["found"] != float64(0) || len(comments(loneIntake)) != 0 || inbox(loneIntake) != 0 {
+	if checked := syn(meta[matasSynergyCheckedKey]); checked == nil || checked["found"] != float64(0) || len(comments(loneIntake)) != 0 || inbox(loneIntake) != 0 {
 		t.Fatalf("nothing found: %v, %d comments", meta[matasSynergyCheckedKey], len(comments(loneIntake)))
 	}
 }

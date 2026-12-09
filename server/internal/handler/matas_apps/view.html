@@ -79,6 +79,9 @@
   dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   dl.facts dt { color: var(--muted); }
   dl.facts dd { margin: 0; }
+  /* The diamond is drawn on the same light ground as the Diamant tab in Multica, also in the dark theme. */
+  .diagram { background: #F7F6F5; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; margin: 0 0 10px; }
+  .diagram img { display: block; min-width: 960px; width: 100%; height: auto; }
   ul.plain, ol.plain { margin: 0; padding-left: 18px; }
   details.trail { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
   details.trail summary { cursor: pointer; color: var(--muted); }
@@ -131,7 +134,7 @@
         { c: "picker", rows },
       ];
     },
-    context(d) {
+    context(d, mode, meta) {
       const c = d.context || {};
       const out = [{ c: "header", eyebrow: d.scope === "portfolio" ? "Porteføljen" : "Projektkontekst", title: d.scope === "portfolio" ? "Porteføljens kontekst" : proj(d.project), sub: c.updated_at ? `Senest ændret ${day(c.updated_at)}${c.updated_by ? " af " + c.updated_by : ""}` : "" }];
       if (d.stale) out.push({ c: "notice", tone: "warn", text: `Konteksten er ikke ændret i ${d.days_since_update} dage og kan være forældet.` });
@@ -145,7 +148,13 @@
       list("Prioriteter", c.priorities, true);
       if (c.milestones && c.milestones.length) out.push({ c: "section", title: "Milepæle", children: [{ c: "facts", rows: c.milestones.map((m) => [day(m.date), m.what]) }] });
       if (c.decision_rights && Object.keys(c.decision_rights).length) out.push({ c: "section", title: "Hvem afgør hvad", children: [{ c: "facts", rows: Object.entries(c.decision_rights).map(([a, who]) => [AREA[a] || a, who]) }] });
-      if (d.diamond) out.push({ c: "section", title: "Diamanten", children: [{ c: "facts", rows: Object.entries(d.diamond).map(([r, v]) => [ROLE[r] || r, (v && v.person) || "ledig"]) }] });
+      if (d.diamond) {
+        // The drawing comes in the result's _meta (MATA-289), never in the data the model reads.
+        const svg = meta && meta["matas/diamondSvg"];
+        out.push({ c: "section", title: "Diamanten", children: [
+          svg ? { c: "diagram", svg } : { c: "notice", text: "Diagrammet tegnes, når diamanten er synkroniseret." },
+          { c: "facts", rows: Object.entries(d.diamond).map(([r, v]) => [ROLE[r] || r, (v && v.person) || "ledig"]) }] });
+      }
       list("Hold øje med", c.watch_for);
       if (c.sources && c.sources.length) out.push({ c: "section", title: "Kilder, der tæller", children: [{ c: "links", items: c.sources }] });
       if (c.not_sources && c.not_sources.length) out.push({ c: "section", title: "Ikke kilder", children: [{ c: "links", items: c.not_sources, muted: true }] });
@@ -249,6 +258,19 @@
     list: (c) => h(c.ordered ? "ol" : "ul", { class: "plain" }, c.items.map((x) => h("li", {}, x))),
     facts: (c) => h("dl", { class: "facts" }, c.rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
     actions: (c) => h("div", { class: "actions" }, c.items.map(actionButton)),
+    diagram(c) {
+      // An <img> with a data URI never runs script, whatever the SVG holds; its <title> and <desc> become the alt text.
+      let alt = "Diamanten";
+      try {
+        const doc = new DOMParser().parseFromString(c.svg, "image/svg+xml");
+        const text = (tag) => { const n = doc.getElementsByTagName(tag)[0]; return n && n.parentNode === doc.documentElement ? n.textContent.trim() : ""; };
+        alt = [text("title"), text("desc")].filter(Boolean).join(". ") || alt;
+      } catch { /* the default alt text stays */ }
+      const bytes = new TextEncoder().encode(c.svg);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return h("div", { class: "diagram" }, h("img", { src: "data:image/svg+xml;base64," + btoa(bin), alt }));
+    },
     section: (c) => h("section", {}, h("h2", {}, c.title), c.children.map(draw)),
     links: (c) => h("ul", { class: "plain" }, c.items.map((s) => h("li", { class: c.muted ? "meta" : null },
       s.url && !c.muted ? h("a", { href: s.url, on: { click: (e) => { e.preventDefault(); request("ui/open-link", { url: s.url }).catch(() => {}); } } }, s.name) : s.name, s.type ? ` (${s.type})` : ""))),
@@ -295,9 +317,9 @@
   }
 
   let shown = false;
-  function show(view, data, mode) {
+  function show(view, data, mode, meta) {
     shown = true;
-    app.replaceChildren(...(MODELS[view] ? MODELS[view](data, mode) : []).map(draw).filter(Boolean));
+    app.replaceChildren(...(MODELS[view] ? MODELS[view](data, mode, meta) : []).map(draw).filter(Boolean));
   }
   function showError(text) { app.replaceChildren(h("div", { class: "notice warn" }, text)); }
 
@@ -330,8 +352,9 @@
       return;
     }
     try {
-      const data = resultData(await request("tools/call", { name: a.name, arguments: a.args }));
-      show(a.view, data, a.mode);
+      const result = await request("tools/call", { name: a.name, arguments: a.args });
+      const data = resultData(result);
+      show(a.view, data, a.mode, result && result._meta);
       if (a.view === "context" && data && data.project) {
         request("ui/update-model-context", { content: [{ type: "text", text: `Brugeren valgte projekt ${proj(data.project)} (${data.project.id}) i projektvælgeren.` }] }).catch(() => {});
       }
@@ -357,7 +380,7 @@
     }
     switch (m.method) {
       case "ui/notifications/tool-result":
-        try { show(VIEW, resultData(m.params)); } catch (err) { showError(String(err.message || err)); }
+        try { show(VIEW, resultData(m.params), undefined, m.params && m.params._meta); } catch (err) { showError(String(err.message || err)); }
         break;
       case "ui/notifications/tool-cancelled":
         showError("Kaldet blev afbrudt.");

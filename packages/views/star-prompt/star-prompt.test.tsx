@@ -50,6 +50,8 @@ vi.mock("@multica/core/onboarding", async () => {
     }),
   };
 });
+// The survey is hidden for Matas (MATA-473); these tests exercise its ordering with the star prompt.
+vi.mock("../common/matas-hidden-features", () => ({ SOURCE_BACKFILL_ENABLED: true }));
 vi.mock("../navigation", () => ({ useNavigation: () => ({ pathname: "/acme/issues" }) }));
 vi.mock("@multica/core/star-prompt", async () => {
   const actual = await vi.importActual<typeof import("@multica/core/star-prompt")>(

@@ -30,7 +30,6 @@ import {
 import { useMarkAllInboxRead } from "@multica/core/inbox/mutations";
 import { useInboxSnoozeWake } from "@multica/core/inbox/use-snooze-wake";
 import { useSidebarTreeStore } from "@multica/core/issues/stores/sidebar-tree-store";
-import { HIDDEN_RAIL_SPACES } from "../common/matas-hidden-features";
 import { resolveRailOrder, useRailOrderStore } from "@multica/core/navigation";
 import { useIsGuest } from "@multica/core/permissions";
 import {
@@ -51,6 +50,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@multica/ui/components/ui/dropdown-menu";
+import { HIDDEN_RAIL_SPACES } from "../common/matas-hidden-features";
 import { useAppForeground } from "../common/use-app-foreground";
 import { useRowMenu } from "../common/point-menu";
 import { useT } from "../i18n";

@@ -201,7 +201,13 @@ func (h *Handler) IncomingMCP(w http.ResponseWriter, r *http.Request) {
 			mcpRPCError(w, msg.ID, -32603, "could not encode receipt")
 			return
 		}
-		mcpRPCResult(w, msg.ID, map[string]any{"content": []any{map[string]string{"type": "text", "text": string(encoded)}}, "structuredContent": result})
+		out := map[string]any{"content": []any{map[string]string{"type": "text", "text": string(encoded)}}, "structuredContent": result}
+		if p.Name == "multica_project_context" {
+			if meta := matasProjectContextMeta(result); meta != nil {
+				out["_meta"] = meta
+			}
+		}
+		mcpRPCResult(w, msg.ID, out)
 	default:
 		mcpRPCError(w, msg.ID, -32601, "method not found")
 	}

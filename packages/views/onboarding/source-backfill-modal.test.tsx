@@ -63,6 +63,13 @@ vi.mock("@multica/core/api", async () => {
   };
 });
 
+const { mockBackfillEnabled } = vi.hoisted(() => ({ mockBackfillEnabled: { value: true } }));
+vi.mock("../common/matas-hidden-features", () => ({
+  get SOURCE_BACKFILL_ENABLED() {
+    return mockBackfillEnabled.value;
+  },
+}));
+
 import { SourceBackfillModal } from "./source-backfill-modal";
 
 function setUser(partial: Record<string, unknown> | null) {
@@ -409,5 +416,21 @@ describe("SourceBackfillModal and the other prompts", () => {
     renderModal();
     act(() => useDevPromptStore.getState().trigger("survey"));
     expect(await screen.findByText(/How did you hear about Multica/i)).toBeInTheDocument();
+  });
+});
+
+describe("SourceBackfillModal when Matas hides it (MATA-473)", () => {
+  beforeEach(() => {
+    mockBackfillEnabled.value = false;
+  });
+  afterEach(() => {
+    mockBackfillEnabled.value = true;
+  });
+
+  it("never opens for an eligible new user", async () => {
+    setUser({ id: "u1", onboarded_at: "2026-01-01T00:00:00Z", onboarding_questionnaire: null });
+    renderModal();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(screen.queryByText(/How did you hear about Multica/i)).not.toBeInTheDocument();
   });
 });

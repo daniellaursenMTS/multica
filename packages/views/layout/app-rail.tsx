@@ -50,6 +50,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@multica/ui/components/ui/dropdown-menu";
+import { HIDDEN_RAIL_SPACES } from "../common/matas-hidden-features";
 import { useAppForeground } from "../common/use-app-foreground";
 import { useRowMenu } from "../common/point-menu";
 import { useT } from "../i18n";
@@ -403,7 +404,10 @@ export function AppRail({
   const settingsPeek = usePeekHandlers("settings", space === "settings");
   const savedOrder = useRailOrderStore((s) => s.order);
   const setOrder = useRailOrderStore((s) => s.setOrder);
-  const order = useMemo(() => resolveRailOrder(savedOrder), [savedOrder]);
+  const order = useMemo(
+    () => resolveRailOrder(savedOrder).filter((id) => !HIDDEN_RAIL_SPACES.has(id)),
+    [savedOrder],
+  );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const { arm: armClickGuard, release: releaseClickGuard } = useDragClickGuard();
 

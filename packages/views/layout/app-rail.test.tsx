@@ -171,14 +171,15 @@ describe("AppRail global actions", () => {
 describe("AppRail order", () => {
   it("lists the spaces in the default order", () => {
     renderRail();
-    expect(railOrder()).toEqual(["work", "docs", "team", "chat", "autopilots"]);
+    expect(railOrder()).toEqual(["work", "team", "chat", "autopilots"]);
   });
 
   it("follows the saved order", () => {
+    // Docs is hidden (MATA-473), so a saved order that includes it still renders without it.
     const order = ["chat", "work", "docs", "team", "autopilots"] as const;
     useRailOrderStore.getState().setOrder(order);
     renderRail();
-    expect(railOrder()).toEqual(order);
+    expect(railOrder()).toEqual(order.filter((id) => id !== "docs"));
   });
 
   // dnd-kit stops the release's click at the document without cancelling

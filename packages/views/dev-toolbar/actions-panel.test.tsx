@@ -6,6 +6,10 @@ import { useDevActionsStore } from "@multica/core/dev-actions";
 import { useDevPromptStore, useSessionPromptStore } from "@multica/core/session-prompt";
 import { configureShortcutPlatform } from "@multica/core/shortcuts";
 import type { User } from "@multica/core/types";
+// The deck test needs real unread cards; Matas hides the 0.14 Docs highlight (MATA-473).
+vi.mock("../common/matas-hidden-features", () => ({
+  HIDDEN_WHATS_NEW_HIGHLIGHT_IDS: new Set<string>(),
+}));
 import { WHATS_NEW_RELEASES } from "../whats-new/releases";
 import { deckCards } from "../whats-new/whats-new-deck";
 import { ActionsPanel, DevActions } from "./actions-panel";

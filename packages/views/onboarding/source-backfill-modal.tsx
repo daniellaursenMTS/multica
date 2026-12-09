@@ -45,6 +45,7 @@ import {
 import { mergedQuestionnairePatch } from "./source-backfill-merge";
 import { useSourceBackfillDismissCount } from "./source-backfill-dismiss";
 import { useT } from "../i18n";
+import { SOURCE_BACKFILL_ENABLED } from "../common/matas-hidden-features";
 
 const EMPTY_BACKFILL: Pick<
   QuestionnaireAnswers,
@@ -73,7 +74,8 @@ export function SourceBackfillModal() {
   // Gate 1 first: it's pure and free. Gate 2 costs a (tiny) issues
   // query, so it's `enabled` only while gate 1 says this user still
   // owes an answer and we know which workspace to count in.
-  const userEligible = needsSourceBackfill(user, dismissCount);
+  const userEligible =
+    SOURCE_BACKFILL_ENABLED && needsSourceBackfill(user, dismissCount);
   const wsId = useCurrentWorkspace()?.id ?? null;
   const { data: agentDoneCount, status: agentDoneStatus } = useQuery({
     ...agentCompletedIssueCountOptions(wsId ?? ""),

@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -15,6 +16,11 @@ import (
 // the Matas handlers work on. Since v0.14.0 SetIssueMetadataKey returns only the id, workspace,
 // metadata and revision, and no row when the value is unchanged; both cases read the issue back.
 func matasSetIssueMetadataKey(ctx context.Context, q *db.Queries, arg db.SetIssueMetadataKeyParams) (db.Issue, error) {
+	// The web client validates metadata as string, number or bool, and one object or array makes
+	// it drop the whole issue list the issue is in (MATA-481). Structured data goes in as a string.
+	if err := validateIssueMetadataValue(arg.Value); err != nil {
+		return db.Issue{}, fmt.Errorf("metadata %q: %w", arg.Key, err)
+	}
 	if _, err := q.SetIssueMetadataKey(ctx, arg); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return db.Issue{}, err
 	}

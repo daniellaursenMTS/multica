@@ -564,7 +564,7 @@ func (s *IssueService) createOnce(ctx context.Context, p IssueCreateParams, opts
 		}
 		for key, value := range metadata {
 			// The keys are new on a new issue, so a missing row is an unchanged value.
-			if _, err = qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			if _, err = setScalarMetadataKey(ctx, qtx, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: p.WorkspaceID, Key: key, Value: value}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return IssueCreateResult{}, fmt.Errorf("set submission metadata: %w", err)
 			}
 		}

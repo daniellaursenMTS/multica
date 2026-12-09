@@ -657,7 +657,7 @@ func (h *Handler) mcpSaveProjectContext(r *http.Request, raw json.RawMessage) (a
 	if status != 0 {
 		return nil, errors.New(msg)
 	}
-	updated, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: matasContextKey, Value: stored})
+	updated, err := matasSetIssueMetadataKey(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: matasContextKey, Value: stored})
 	if err != nil {
 		slog.Warn("save project context failed", append(logger.RequestAttrs(r), "error", err, "issue_id", util.UUIDToString(issue.ID))...)
 		return nil, errors.New("Multica could not save the context; nothing was changed")

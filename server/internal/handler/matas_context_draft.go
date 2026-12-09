@@ -592,7 +592,7 @@ func (h *Handler) matasContextIssue(r *http.Request, ws, member pgtype.UUID, ref
 			if err != nil {
 				return db.Issue{}, nil, errors.New("could not create the portfolio context's issue")
 			}
-			issue, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: result.Issue.ID, WorkspaceID: ws, Key: matasPortfolioContextMark, Value: []byte("true")})
+			issue, err := setIssueMetadataScalar(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: result.Issue.ID, WorkspaceID: ws, Key: matasPortfolioContextMark, Value: []byte("true")})
 			if err != nil {
 				return db.Issue{}, nil, errors.New("could not mark the portfolio context's issue")
 			}
@@ -653,7 +653,7 @@ func (h *Handler) mcpSaveProjectContext(r *http.Request, raw json.RawMessage) (a
 	if status != 0 {
 		return nil, errors.New(msg)
 	}
-	updated, err := h.Queries.SetIssueMetadataKey(r.Context(), db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: matasContextKey, Value: stored})
+	updated, err := setIssueMetadataScalar(r.Context(), h.Queries, db.SetIssueMetadataKeyParams{ID: issue.ID, WorkspaceID: ws, Key: matasContextKey, Value: stored})
 	if err != nil {
 		slog.Warn("save project context failed", append(logger.RequestAttrs(r), "error", err, "issue_id", util.UUIDToString(issue.ID))...)
 		return nil, errors.New("Multica could not save the context; nothing was changed")

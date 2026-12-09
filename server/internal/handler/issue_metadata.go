@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +72,17 @@ func validateIssueMetadataValue(raw json.RawMessage) error {
 	default:
 		return errors.New("value must be a primitive: string, number, or bool")
 	}
+}
+
+// setIssueMetadataScalar is how the server's own code writes one metadata key. The web client
+// validates metadata as string, number or bool, and a single object or array makes it drop the
+// whole issue list the issue is in (MATA-481), so anything else is refused here. Store structured
+// data as a string holding the JSON.
+func setIssueMetadataScalar(ctx context.Context, q *db.Queries, p db.SetIssueMetadataKeyParams) (db.Issue, error) {
+	if err := validateIssueMetadataValue(p.Value); err != nil {
+		return db.Issue{}, fmt.Errorf("metadata %q: %w", p.Key, err)
+	}
+	return q.SetIssueMetadataKey(ctx, p)
 }
 
 // parseIssueMetadata decodes the JSONB bytes from db.Issue.Metadata into a

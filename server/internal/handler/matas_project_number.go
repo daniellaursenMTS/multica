@@ -124,7 +124,7 @@ func (h *Handler) matasAssignProjectNumber(ctx context.Context, issue db.Issue) 
 	number := capexNumber + "-" + strconv.Itoa(n)
 
 	qtx := h.Queries.WithTx(tx)
-	if _, err := qtx.SetIssueMetadataKey(ctx, db.SetIssueMetadataKeyParams{ID: register, WorkspaceID: issue.WorkspaceID, Key: lastKey, Value: []byte(strconv.Itoa(n))}); err != nil {
+	if _, err := matasSetIssueMetadataKey(ctx, qtx, db.SetIssueMetadataKeyParams{ID: register, WorkspaceID: issue.WorkspaceID, Key: lastKey, Value: []byte(strconv.Itoa(n))}); err != nil {
 		return issue, false, err
 	}
 	value, _ := json.Marshal(number)

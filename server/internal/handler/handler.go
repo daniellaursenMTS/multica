@@ -964,6 +964,13 @@ func (h *Handler) resolveActor(r *http.Request, userID, workspaceID string) (act
 	return "agent", agentID
 }
 
+// isAgentActor reports whether the request comes from inside a running agent
+// task (task token, or a valid X-Agent-ID/X-Task-ID pair).
+func (h *Handler) isAgentActor(r *http.Request, workspaceID string) bool {
+	actorType, _ := h.resolveActor(r, requestUserID(r), workspaceID)
+	return actorType == "agent"
+}
+
 func requireUserID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	userID := requestUserID(r)
 	if userID == "" {

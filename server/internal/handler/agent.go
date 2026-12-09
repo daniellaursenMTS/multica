@@ -1554,6 +1554,13 @@ func (h *Handler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An agent may create an agent, but not hand it launch arguments or env:
+	// those carry the sandbox profile (MATA-470). See UpdateAgent.
+	if (len(req.CustomArgs) > 0 || len(req.CustomEnv) > 0) && h.isAgentActor(r, workspaceID) {
+		writeError(w, http.StatusForbidden, "agents may not set custom_args or custom_env")
+		return
+	}
+
 	if req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
@@ -2173,6 +2180,15 @@ func (h *Handler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Name != nil && *req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+
+	// Agents may not change any agent's custom_args, their own included.
+	// custom_args carry the per-agent sandbox profile (MATA-470), so an agent
+	// that could rewrite them could lift its own sandbox on its next run.
+	// Same actor guard as the env endpoint.
+	if _, ok := rawFields["custom_args"]; ok && h.isAgentActor(r, uuidToString(existing.WorkspaceID)) {
+		writeError(w, http.StatusForbidden, "agents may not change custom_args")
 		return
 	}
 

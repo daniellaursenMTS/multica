@@ -39,7 +39,7 @@ func TestIncomingMCPSynergyCheck(t *testing.T) {
 	petra := map[string]any{"po": map[string]any{"person": "Petra", "email": poEmail}}
 	others := map[string]any{"po": map[string]any{"person": "Ina"}}
 	ctx, _ := json.Marshal(matasContext{Goals: []string{"Multica kører stabilt for hele porteføljen."}, DecisionRights: map[string]string{"business": "Bent (BO)"},
-		Terms: []matasTerm{{Term: "Knowledge Hub", Meaning: "Agenten, der svarer ud fra projekternes hubs."}}})
+		Terms: []matasTerm{{Term: "Matas Intelligence", Meaning: "Matas' fælles videnslag: frigivne noter, hukommelse, beslutninger og kontekst for projekterne; også agenten, man spørger."}}})
 	a := f.project("Alfa", numA, petra, memoryPosts(), map[string]any{matasContextKey: string(ctx)})
 	secret := []matasMemoryPost{{ID: numC + "/B-001", Type: "decision", Text: "Hemmelig plan: VibeHub hosting af Multica.", SaidAt: "2026-11-20", Source: "MATA-9", Status: "decision"}}
 	c := f.project("Gamma", numC, others, secret, nil)
@@ -95,8 +95,8 @@ func TestIncomingMCPSynergyCheck(t *testing.T) {
 	}
 
 	// A context term the idea names counts as one term.
-	got = f.call(po, "multica_synergy_check", map[string]any{"idea": "Et nyt overblik til knowledge hub " + tag})
-	if ct := got["interpreted_as"].(map[string]any)["context_terms"].([]any); len(ct) != 1 || ct[0] != "knowledge hub" {
+	got = f.call(po, "multica_synergy_check", map[string]any{"idea": "Et nyt overblik til matas intelligence " + tag})
+	if ct := got["interpreted_as"].(map[string]any)["context_terms"].([]any); len(ct) != 1 || ct[0] != "matas intelligence" {
 		t.Fatalf("context terms %v", ct)
 	}
 

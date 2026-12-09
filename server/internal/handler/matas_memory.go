@@ -26,7 +26,7 @@ import (
 // MATAS_MEMORY_DIR. Multica never writes them, and there is no database behind them.
 //
 // Who sees a project's posts follows the owners' choice: the diamond's owners (as for the project
-// context) always, everyone else only when the owners share the whole project with Knowledge Hub.
+// context) always, everyone else only when the owners share the whole project with Matas Intelligence.
 // For any other project a search names the project, how many posts matched and whom to ask,
 // and returns none of their content.
 
@@ -122,7 +122,7 @@ func matasLoadMemory(dir string) map[string]matasMemoryView {
 
 // matasMemoryReadable: workspace owners and admins read every project's memory (changed
 // 23.11.2026, MATA-286), and the diamond's owners and the project lead always read their project's;
-// others, viewers included, only when the owners have shared the whole project with Knowledge Hub
+// others, viewers included, only when the owners have shared the whole project with Matas Intelligence
 // and the sync has applied that choice.
 func matasMemoryReadable(m map[string]json.RawMessage, email, role string) bool {
 	if roleAllowed(role, "owner", "admin") {
@@ -678,7 +678,7 @@ func (h *Handler) mcpSearchMemory(r *http.Request, raw json.RawMessage) (any, er
 	strong = strong || len(trail.Used) >= 3
 	switch {
 	case len(trail.Used) == 0:
-		ask := "Knowledge Hub (multica_ask_project)"
+		ask := "Matas Intelligence (multica_ask_project)"
 		if about != nil {
 			ask = matasMemoryAsk(about.Meta)
 		}

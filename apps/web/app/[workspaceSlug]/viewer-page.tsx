@@ -17,7 +17,7 @@ export function ViewerPage({ workspaceName }: { workspaceName: string }) {
         <h1 id="viewer-title" className="text-lg font-semibold">Du er læser i {workspaceName}</h1>
         <p className="text-sm text-muted-foreground">
           Som læser finder du projekternes viden i projektportalen og gennem Claude, ikke i Multica selv. Du ser det, projekternes
-          ejere har delt, og du kan stille Knowledge Hub spørgsmål.
+          ejere har delt, og du kan stille Matas Intelligence spørgsmål.
         </p>
         {PORTAL_URL ? (
           <a href={PORTAL_URL} className="self-start rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background">

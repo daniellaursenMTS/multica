@@ -606,7 +606,7 @@ func (h *Handler) mcpProjectContext(r *http.Request, raw json.RawMessage) (any, 
 	return out, nil
 }
 
-// matasSharedMode is what the owners share with Knowledge Hub once the sync has applied it: full,
+// matasSharedMode is what the owners share with Matas Intelligence once the sync has applied it: full,
 // summary or none.
 func matasSharedMode(m map[string]json.RawMessage) string {
 	share := metaString(m, "kh_share")

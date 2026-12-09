@@ -151,7 +151,7 @@ export function DecisionLogView({ log, onAnswer, busy, error }: { log: DecisionL
   if (!log.shared) {
     return (
       <p className="text-sm text-muted-foreground">
-        Projektets hukommelse er ikke delt med dig. Den kan ses af diamantens ejere, og af alle når hele projektet er delt med Knowledge Hub.
+        Projektets hukommelse er ikke delt med dig. Den kan ses af diamantens ejere, og af alle når hele projektet er delt med Matas Intelligence.
         {log.ask && <> Spørg {log.ask}.</>}
       </p>
     );

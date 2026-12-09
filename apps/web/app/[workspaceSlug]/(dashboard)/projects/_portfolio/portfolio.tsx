@@ -1118,9 +1118,9 @@ export function shareState(row: Row) {
   };
 }
 
-/** «Deling med Knowledge Hub»: the project's BO, PO or Platform Owner chooses none, an approved
+/** «Deling med Matas Intelligence»: the project's BO, PO or Platform Owner chooses none, an approved
  *  summary, or the whole hub. Saved on the intake issue; sync_diamonds.py writes projects/_shared/,
- *  the only place Knowledge Hub reads projects from, and checks the role again. */
+ *  the only place Matas Intelligence reads projects from, and checks the role again. */
 export function KnowledgeShare({ row, me, agents }: { row: Row; me: string | null; agents: Agent[] }) {
   const email = useAuthStore((s) => s.user?.email ?? null);
   const qc = useQueryClient();
@@ -1149,9 +1149,9 @@ export function KnowledgeShare({ row, me, agents }: { row: Row; me: string | nul
       if (!intake || !agent) throw new Error(`Agenten «${SUMMARY_AGENT_NAME}» findes ikke.`);
       const request = Math.random().toString(36).slice(2, 10);
       await api.createIssue({
-        title: `Knowledge Hub-resumé — ${row.name}`, project_id: row.multica_project ?? undefined, status: "todo",
+        title: `Matas Intelligence-resumé — ${row.name}`, project_id: row.multica_project ?? undefined, status: "todo",
         assignee_type: "agent", assignee_id: agent.id, allow_duplicate: true,
-        description: `Skriv et udkast til et resumé af **${row.name}**, som projektets ejer kan godkende og dele med Knowledge Hub.\n\nintake: ${intake}\nrequest: ${request}\n`,
+        description: `Skriv et udkast til et resumé af **${row.name}**, som projektets ejer kan godkende og dele med Matas Intelligence.\n\nintake: ${intake}\nrequest: ${request}\n`,
       });
       await api.setIssueMetadataKey(intake, "kh_draft_requested", request);
     },
@@ -1162,15 +1162,15 @@ export function KnowledgeShare({ row, me, agents }: { row: Row; me: string | nul
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4" aria-labelledby="kh">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="kh" className="text-sm font-medium">Deling med Knowledge Hub</h3>
+        <h3 id="kh" className="text-sm font-medium">Deling med Matas Intelligence</h3>
         <span className="text-sm text-muted-foreground">Nu: <strong className="text-foreground">{SHARE_LABEL[st.mode]}</strong></span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Projektets hub er kun for diamanten. Vælg, hvad resten af Matas må finde via Knowledge Hub: intet, et resumé du har godkendt,
+        Projektets hub er kun for diamanten. Vælg, hvad resten af Matas må finde via Matas Intelligence: intet, et resumé du har godkendt,
         eller hele hubben.
       </p>
       {st.error && <p role="alert" className="text-sm text-[#CF022D]">Delingen kunne ikke gennemføres: {st.error}</p>}
-      {st.pending && !st.error && <p role="status" className="text-sm text-muted-foreground">Gemt. Synkroniseres til Knowledge Hub (op til et minut) …</p>}
+      {st.pending && !st.error && <p role="status" className="text-sm text-muted-foreground">Gemt. Synkroniseres til Matas Intelligence (op til et minut) …</p>}
       {!canShare ? (
         <p className="text-sm text-muted-foreground">Kun projektets Business Owner, Product Owner eller Platform Owner kan ændre delingen.</p>
       ) : (
@@ -1204,7 +1204,7 @@ export function KnowledgeShare({ row, me, agents }: { row: Row; me: string | nul
           )}
           {mode === "full" && st.mode !== "full" && (
             <div className="flex flex-col gap-2 text-sm">
-              <p>Alt i projektets hub — alle noter fra alle roller — bliver søgbart for alle i Matas via Knowledge Hub.</p>
+              <p>Alt i projektets hub — alle noter fra alle roller — bliver søgbart for alle i Matas via Matas Intelligence.</p>
               <button type="button" disabled={save.isPending} onClick={() => save.mutate("full")}
                 className="self-start rounded-md bg-foreground px-3 py-1.5 font-medium text-background disabled:opacity-50">Del hele projektet</button>
             </div>
@@ -1243,7 +1243,7 @@ export function ArchiveDiamond({ row }: { row: Row }) {
     <div className="flex basis-full flex-col gap-2 rounded-lg border p-4 text-sm">
       <p>
         Arkivér diamanten for <strong>{row.name}</strong>? Opus-noter til projektet bliver ikke længere sendt til hubben, rollerne får ingen
-        status eller rykkere, projekt-chatten kender ikke projektet, og en deling med Knowledge Hub stopper. Hubben med alle noter gemmes i
+        status eller rykkere, projekt-chatten kender ikke projektet, og en deling med Matas Intelligence stopper. Hubben med alle noter gemmes i
         arkivet og kommer tilbage, hvis du genopretter diamanten. Projektet og dets opgaver i Multica bliver.
       </p>
       {set.error && <p className="text-[#CF022D]">{(set.error as Error).message}</p>}

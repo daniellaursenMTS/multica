@@ -210,7 +210,9 @@ func TestMatasSynergyOnNewDiamond(t *testing.T) {
 	legacyRaw, _ := json.Marshal(map[string]any{"pf_intake": true, "dia_spec": string(legacySpec), "syn_checked": map[string]any{"found": 0}})
 	legacyIntake := dbfx.Issue(t, "Intake — legacy", testutil.Cols{"status": "done", "project_id": legacy, "number": f.number(), "metadata": string(legacyRaw)})
 	dbfx.Cleanup(t, `DELETE FROM issue WHERE project_id = $1`, legacy)
-	set(legacyIntake, "dia_synced_spec", `"{}"`)
+	if code, _ := set(legacyIntake, "dia_synced_spec", `"{}"`); code != 200 {
+		t.Fatalf("legacy sync: %d", code)
+	}
 	if n := len(comments(legacyIntake)); n != 0 {
 		t.Fatalf("legacy marker: %d comments, want the check not to run", n)
 	}

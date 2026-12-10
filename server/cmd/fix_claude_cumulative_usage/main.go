@@ -4,17 +4,22 @@
 // MUL-7646 / v0.14).
 //
 // This is a hosted-data repair tool, not a general migration:
-//   - dry-run is the default; pass --execute to mutate data
+//   - dry-run is the default (--dry-run says so explicitly); pass --execute to
+//     mutate data. --dry-run together with --execute is refused
 //   - only provider='claude' rows created before --cutoff are touched;
 //     --cutoff must be the time the daemon started running v0.14
 //   - per (session_id, model), ordered by created_at: new value = the row's
-//     total minus the previous row's total. If any field is lower than the
-//     previous row's (the session started over), the row keeps its numbers,
-//     the same rule as upstream's subtractClaudeUsage
+//     total minus its baseline. The baseline is the largest earlier row (by
+//     sum of the four fields) that the row is not below in any field. An
+//     interrupted run has no result message and stores a small per-run number;
+//     it must not become the baseline for the next run. With no such earlier
+//     row (the session started over) the row keeps its numbers, the same
+//     per-field rule as upstream's subtractClaudeUsage
 //   - rows without a session are kept
 //   - original values go to task_usage_cumulative_fix_backup before the
 //     update; rows already in the backup are skipped, so a re-run changes
-//     nothing. The "previous total" always comes from the original values
+//     nothing. Baselines always come from the original values; the dry-run
+//     "before" sums are what task_usage holds now
 //   - the hourly rollup is rebuilt explicitly from the updated_at window
 package main
 
@@ -48,7 +53,8 @@ type row struct {
 	ID        string
 	SessionID string
 	Model     string
-	Orig      usage
+	Orig      usage // value before any fix (from the backup if present)
+	Cur       usage // value in task_usage now
 	InBackup  bool
 }
 
@@ -73,12 +79,16 @@ func main() {
 
 func run() error {
 	var cutoffRaw string
-	var execute, rebuildRollup bool
+	var execute, dryRun, rebuildRollup bool
 	flag.StringVar(&cutoffRaw, "cutoff", "", "required RFC3339 time the daemon started running v0.14; rows created at or after it are not touched")
 	flag.BoolVar(&execute, "execute", false, "mutate task_usage rows; without this flag the command only prints a dry-run summary")
+	flag.BoolVar(&dryRun, "dry-run", false, "only print the before/after summary (this is the default)")
 	flag.BoolVar(&rebuildRollup, "rebuild-rollup", true, "after --execute, call rollup_task_usage_hourly_window for the update window")
 	flag.Parse()
 
+	if err := checkMode(dryRun, execute); err != nil {
+		return err
+	}
 	cutoff, err := parseCutoff(cutoffRaw, time.Now().UTC())
 	if err != nil {
 		return err
@@ -141,14 +151,31 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	touched, err := rebuildHourlyRollup(ctx, pool, startedAt, finishedAt)
+	if err != nil {
+		return err
+	}
+	slog.Info("hourly rollup rebuilt", "rows_touched", touched)
+	return nil
+}
+
+// rebuildHourlyRollup recomputes the hourly buckets for rows updated between
+// startedAt and finishedAt (fixed rows get updated_at = now()).
+func rebuildHourlyRollup(ctx context.Context, pool *pgxpool.Pool, startedAt, finishedAt time.Time) (int64, error) {
 	from, to := startedAt.Add(-time.Second), finishedAt.Add(time.Second)
 	var touched int64
 	if err := pool.QueryRow(ctx,
 		`SELECT rollup_task_usage_hourly_window($1::timestamptz, $2::timestamptz)`, from, to,
 	).Scan(&touched); err != nil {
-		return fmt.Errorf("rebuild hourly rollup for %s..%s: %w", from.Format(time.RFC3339), to.Format(time.RFC3339), err)
+		return 0, fmt.Errorf("rebuild hourly rollup for %s..%s: %w", from.Format(time.RFC3339), to.Format(time.RFC3339), err)
 	}
-	slog.Info("hourly rollup rebuilt", "rows_touched", touched)
+	return touched, nil
+}
+
+func checkMode(dryRun, execute bool) error {
+	if dryRun && execute {
+		return fmt.Errorf("--dry-run and --execute cannot be combined")
+	}
 	return nil
 }
 
@@ -174,28 +201,34 @@ func lessThan(a, b usage) bool {
 // returns the rows whose values change.
 func computeFixes(rows []row) []fix {
 	var fixes []fix
-	var prev *usage
+	var earlier []usage
 	var prevSession, prevModel string
-	for _, r := range rows {
-		if prev != nil && (r.SessionID != prevSession || r.Model != prevModel) {
-			prev = nil
+	for i, r := range rows {
+		if i > 0 && (r.SessionID != prevSession || r.Model != prevModel) {
+			earlier = earlier[:0]
 		}
-		if !r.InBackup && prev != nil && !lessThan(r.Orig, *prev) {
-			next := usage{
-				Input:      r.Orig.Input - prev.Input,
-				Output:     r.Orig.Output - prev.Output,
-				CacheRead:  r.Orig.CacheRead - prev.CacheRead,
-				CacheWrite: r.Orig.CacheWrite - prev.CacheWrite,
+		if !r.InBackup {
+			var base *usage
+			for j := range earlier {
+				e := earlier[j]
+				if !lessThan(r.Orig, e) && (base == nil || total(e) > total(*base)) {
+					base = &e
+				}
 			}
-			if next != r.Orig {
-				fixes = append(fixes, fix{ID: r.ID, Model: r.Model, Orig: r.Orig, New: next})
+			if base != nil {
+				next := sub(r.Orig, *base)
+				if next != r.Orig {
+					fixes = append(fixes, fix{ID: r.ID, Model: r.Model, Orig: r.Orig, New: next})
+				}
 			}
 		}
-		orig := r.Orig
-		prev, prevSession, prevModel = &orig, r.SessionID, r.Model
+		earlier = append(earlier, r.Orig)
+		prevSession, prevModel = r.SessionID, r.Model
 	}
 	return fixes
 }
+
+func total(u usage) int64 { return u.Input + u.Output + u.CacheRead + u.CacheWrite }
 
 func summarize(rows []row, fixes []fix) map[string]*modelSum {
 	sums := map[string]*modelSum{}
@@ -208,12 +241,12 @@ func summarize(rows []row, fixes []fix) map[string]*modelSum {
 	for _, r := range rows {
 		s := get(r.Model)
 		s.Rows++
-		s.Before = add(s.Before, r.Orig)
-		s.After = add(s.After, r.Orig)
+		s.Before = add(s.Before, r.Cur)
+		s.After = add(s.After, r.Cur)
 	}
 	for _, f := range fixes {
 		s := get(f.Model)
-		s.After = add(sub(s.After, f.Orig), f.New)
+		s.After = add(sub(s.After, f.Orig), f.New) // fixed rows are not in the backup, so Cur == Orig
 	}
 	return sums
 }
@@ -264,6 +297,7 @@ func loadRows(ctx context.Context, pool *pgxpool.Pool, cutoff time.Time) ([]row,
 	}
 	query := `
 SELECT tu.id::text, atq.session_id, tu.model,
+       tu.input_tokens, tu.output_tokens, tu.cache_read_tokens, tu.cache_write_tokens,
        COALESCE(b.input_tokens, tu.input_tokens), COALESCE(b.output_tokens, tu.output_tokens),
        COALESCE(b.cache_read_tokens, tu.cache_read_tokens), COALESCE(b.cache_write_tokens, tu.cache_write_tokens),
        b.task_usage_id IS NOT NULL
@@ -282,7 +316,7 @@ SELECT tu.id::text, atq.session_id, tu.model,
 	var out []row
 	for pgRows.Next() {
 		var r row
-		if err := pgRows.Scan(&r.ID, &r.SessionID, &r.Model, &r.Orig.Input, &r.Orig.Output, &r.Orig.CacheRead, &r.Orig.CacheWrite, &r.InBackup); err != nil {
+		if err := pgRows.Scan(&r.ID, &r.SessionID, &r.Model, &r.Cur.Input, &r.Cur.Output, &r.Cur.CacheRead, &r.Cur.CacheWrite, &r.Orig.Input, &r.Orig.Output, &r.Orig.CacheRead, &r.Orig.CacheWrite, &r.InBackup); err != nil {
 			return nil, fmt.Errorf("scan task_usage row: %w", err)
 		}
 		out = append(out, r)

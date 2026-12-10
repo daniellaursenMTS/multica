@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -33,6 +34,12 @@ func TestComputeFixes(t *testing.T) {
 		{ID: "c1", SessionID: "s3", Model: "haiku", Orig: u(5, 5, 5, 5)},
 		{ID: "c2", SessionID: "s3", Model: "haiku", Orig: u(9, 9, 9, 9)},
 		{ID: "c3", SessionID: "s3", Model: "opus", Orig: u(7, 7, 7, 7)},
+		// interrupted run (no result message, small per-run number) in the middle
+		// of a session: the next run must not use it as its baseline
+		{ID: "e1", SessionID: "s5", Model: "opus", Orig: u(1000, 0, 0, 0)},
+		{ID: "e2", SessionID: "s5", Model: "opus", Orig: u(5, 0, 0, 0)},
+		{ID: "e3", SessionID: "s5", Model: "opus", Orig: u(1100, 0, 0, 0)},
+		{ID: "e4", SessionID: "s5", Model: "opus", Orig: u(1300, 0, 0, 0)},
 		// already fixed: skipped, but its original is the next row's baseline
 		{ID: "d1", SessionID: "s4", Model: "opus", Orig: u(10, 10, 10, 10), InBackup: true},
 		{ID: "d2", SessionID: "s4", Model: "opus", Orig: u(30, 30, 30, 30)},
@@ -46,6 +53,7 @@ func TestComputeFixes(t *testing.T) {
 		"b3": u(12, 2, 60, 3),
 		"c2": u(4, 4, 4, 4),
 		"d2": u(20, 20, 20, 20),
+		"e3": u(100, 0, 0, 0), "e4": u(200, 0, 0, 0),
 	}
 	if len(got) != len(want) {
 		t.Fatalf("fixes = %v, want %v", got, want)
@@ -54,6 +62,15 @@ func TestComputeFixes(t *testing.T) {
 		if got[id] != w {
 			t.Errorf("%s = %+v, want %+v", id, got[id], w)
 		}
+	}
+}
+
+func TestCheckMode(t *testing.T) {
+	if checkMode(true, true) == nil {
+		t.Error("--dry-run with --execute accepted")
+	}
+	if checkMode(true, false) != nil || checkMode(false, true) != nil || checkMode(false, false) != nil {
+		t.Error("valid mode rejected")
 	}
 }
 
@@ -89,8 +106,10 @@ func TestFixAgainstTempDatabase(t *testing.T) {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	if err := testApplyMigrationsUpTo(ctx, pool, "213_task_usage_authoritative_cost"); err != nil {
-		t.Fatalf("migrate: %v", err)
+	migrate := exec.Command("go", "run", "../migrate", "up")
+	migrate.Env = append(os.Environ(), "DATABASE_URL="+testReplaceDatabase(adminURL, tmpDB))
+	if out, err := migrate.CombinedOutput(); err != nil {
+		t.Fatalf("migrate up: %v\n%s", err, out)
 	}
 
 	cutoff := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -110,6 +129,10 @@ func TestFixAgainstTempDatabase(t *testing.T) {
 	c2 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-codex", "codex", "gpt", u(30, 2, 300, 0), day(2))
 	n1 := seedUsage(t, ctx, pool, agentID, runtimeID, "", "claude", "opus", u(70, 7, 700, 7), day(1))
 	n2 := seedUsage(t, ctx, pool, agentID, runtimeID, "", "claude", "opus", u(90, 9, 900, 9), day(2))
+	i1 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-int", "claude", "opus", u(1000, 0, 0, 0), day(1))
+	i2 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-int", "claude", "opus", u(5, 0, 0, 0), day(2))
+	i3 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-int", "claude", "opus", u(1100, 0, 0, 0), day(3))
+	i4 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-int", "claude", "opus", u(1300, 0, 0, 0), day(4))
 	a1 := seedUsage(t, ctx, pool, agentID, runtimeID, "sess-grow", "claude", "opus", u(60, 8, 600, 9), cutoff.Add(time.Hour))
 
 	check := func(label, id string, want usage) {
@@ -124,22 +147,57 @@ func TestFixAgainstTempDatabase(t *testing.T) {
 		}
 	}
 
+	// Hourly rollup holds the old numbers before the fix.
+	rollupAll := func() {
+		if _, err := rebuildHourlyRollup(ctx, pool, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), time.Now().UTC()); err != nil {
+			t.Fatalf("rollup: %v", err)
+		}
+	}
+	hourly := func(model string) usage {
+		var h usage
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), COALESCE(SUM(cache_read_tokens),0), COALESCE(SUM(cache_write_tokens),0)
+			FROM task_usage_hourly WHERE provider = 'claude' AND model = $1`, model).Scan(&h.Input, &h.Output, &h.CacheRead, &h.CacheWrite); err != nil {
+			t.Fatalf("read hourly: %v", err)
+		}
+		return h
+	}
+	rollupAll()
+	// opus: g1..g3 + r1,r2 + n1,n2 + a1 (after cutoff) + i1..i4 raw totals
+	if got, want := hourly("opus"), u(10+25+40+50+8+70+90+60+1000+5+1100+1300, 1+4+6+5+1+7+9+8, 100+250+400+500+90+700+900+600, 5+9+9+5+1+7+9+9); got != want {
+		t.Fatalf("hourly opus before fix = %+v, want %+v", got, want)
+	}
+
 	// Dry-run reads only: no backup table, nothing changed.
 	rows, err := loadRows(ctx, pool, cutoff)
 	if err != nil {
 		t.Fatal(err)
 	}
 	fixes := computeFixes(rows)
-	if len(fixes) != 3 {
-		t.Fatalf("dry-run fixes = %d, want 3 (g2, g3, h2; r2 is a restart)", len(fixes))
+	if len(fixes) != 5 {
+		t.Fatalf("dry-run fixes = %d, want 5 (g2, g3, h2, i3, i4; r2 is a restart)", len(fixes))
 	}
 	if ok, _ := backupExists(ctx, pool); ok {
 		t.Fatal("dry-run created the backup table")
 	}
 	check("g2 after dry-run", g2, u(25, 4, 250, 9))
 
+	startedAt := time.Now().UTC()
 	if err := applyFixes(ctx, pool, fixes); err != nil {
 		t.Fatalf("apply: %v", err)
+	}
+	if n, err := rebuildHourlyRollup(ctx, pool, startedAt, time.Now().UTC()); err != nil || n == 0 {
+		t.Fatalf("rollup touched %d rows (%v)", n, err)
+	}
+	check("interrupted i1", i1, u(1000, 0, 0, 0))
+	check("interrupted i2", i2, u(5, 0, 0, 0))
+	check("interrupted i3", i3, u(100, 0, 0, 0))
+	check("interrupted i4", i4, u(200, 0, 0, 0))
+	// opus after: g 10,15,15 | r 50,8 | n 70,90 | a1 60 | i 1000,5,100,200
+	if got, want := hourly("opus"), u(10+15+15+50+8+70+90+60+1000+5+100+200, 1+3+2+5+1+7+9+8, 100+150+150+500+90+700+900+600, 5+4+0+5+1+7+9+9); got != want {
+		t.Fatalf("hourly opus after fix = %+v, want %+v", got, want)
+	}
+	if got, want := hourly("haiku"), u(5+4, 5+4, 5+4, 5+4); got != want {
+		t.Fatalf("hourly haiku after fix = %+v, want %+v", got, want)
 	}
 	check("g1", g1, u(10, 1, 100, 5))
 	check("g2", g2, u(15, 3, 150, 4))
@@ -155,8 +213,8 @@ func TestFixAgainstTempDatabase(t *testing.T) {
 	check("after cutoff", a1, u(60, 8, 600, 9))
 
 	var backups int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM `+backupTable).Scan(&backups); err != nil || backups != 3 {
-		t.Fatalf("backup rows = %d (%v), want 3", backups, err)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM `+backupTable).Scan(&backups); err != nil || backups != 5 {
+		t.Fatalf("backup rows = %d (%v), want 5", backups, err)
 	}
 	var bg2 usage
 	if err := pool.QueryRow(ctx, `SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM `+backupTable+` WHERE task_usage_id = $1`, g2).
@@ -174,10 +232,20 @@ func TestFixAgainstTempDatabase(t *testing.T) {
 	}
 	check("g3 after second run", g3, u(15, 2, 150, 0))
 
-	// Dry-run summary per model.
+	// A new dry-run after the run shows the fixed sums in both lines.
 	sums := summarize(rows, nil)
 	if sums["opus"] == nil || sums["haiku"] == nil || sums["gpt"] != nil {
 		t.Fatalf("summary models = %v, want opus+haiku only", sums)
+	}
+	var curOpus usage
+	if err := pool.QueryRow(ctx, `SELECT SUM(tu.input_tokens), SUM(tu.output_tokens), SUM(tu.cache_read_tokens), SUM(tu.cache_write_tokens)
+		FROM task_usage tu WHERE tu.provider = 'claude' AND tu.model = 'opus' AND tu.created_at < $1
+		AND tu.task_id IN (SELECT id FROM agent_task_queue WHERE session_id IS NOT NULL)`, cutoff).
+		Scan(&curOpus.Input, &curOpus.Output, &curOpus.CacheRead, &curOpus.CacheWrite); err != nil {
+		t.Fatal(err)
+	}
+	if sums["opus"].Before != curOpus || sums["opus"].After != curOpus {
+		t.Fatalf("second dry-run before/after = %+v / %+v, want both %+v", sums["opus"].Before, sums["opus"].After, curOpus)
 	}
 }
 

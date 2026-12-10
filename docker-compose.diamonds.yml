@@ -14,6 +14,9 @@ services:
       MATAS_PORTFOLIO_VIEW: /data/diamond-views/portfolio.json
       # MATA-340: the MCP trail log keeps 90 days (Daniel, 2026-12-03); 0 keeps it for ever.
       MATAS_TRAIL_LOG_RETENTION_DAYS: ${MATAS_TRAIL_LOG_RETENTION_DAYS:-90}
+      # MATA-429: no PostHog, not even if a key turns up (Daniel, 2026-12-09). The upstream
+      # compose file does not pass this one, so it is set here; ANALYTICS_DISABLED=1 in .env.
+      ANALYTICS_DISABLED: ${ANALYTICS_DISABLED:-}
     volumes:
       - ${MEMORY_VIEWS_HOST_DIR:-${HOME}/dev/hermes/projects/_views/memory}:/data/memory:ro
       - ${DIAMOND_VIEWS_HOST_DIR:-${HOME}/dev/hermes/projects/_views}:/data/diamond-views:ro
